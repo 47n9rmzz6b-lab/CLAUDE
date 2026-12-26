@@ -272,7 +272,7 @@ final class ReelLibraryTests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        for key in [SettingsKey.reelsFolder, SettingsKey.serverURL, SettingsKey.defaultModel] {
+        for key in [SettingsKey.reelsFolder, SettingsKey.reelsThinking, SettingsKey.serverURL, SettingsKey.defaultModel] {
             UserDefaults.standard.removeObject(forKey: key)
         }
         try? FileManager.default.removeItem(at: directory)
@@ -449,6 +449,14 @@ final class ReelLibraryTests: XCTestCase {
         XCTAssertEqual(store.conversations.first?.model, "qwen3:8b", "le modèle habituel ne change pas")
     }
 
+    func testDownloadMessageWarnsWhenTheMacIsTooSmall() {
+        let gigabyte: Int64 = 1 << 30
+        let both = [ReelLibrary.indexModel, ReelLibrary.answerModel]
+        XCTAssertTrue(ChatStore.downloadMessage(for: both, installedMemory: 8 * gigabyte).contains("trop gros pour la mémoire de ce Mac"))
+        XCTAssertFalse(ChatStore.downloadMessage(for: both, installedMemory: 16 * gigabyte).contains("trop gros"))
+        XCTAssertFalse(ChatStore.downloadMessage(for: [ReelLibrary.indexModel], installedMemory: 8 * gigabyte).contains("trop gros"))
+    }
+
     func testNothingIsSentWhenOllamaRunsElsewhere() async throws {
         startStub(answer: "…")
         let store = makeStore()
@@ -482,6 +490,25 @@ final class ReelLibraryTests: XCTestCase {
         XCTAssertEqual(StubOllama.calls(to: "/api/chat").filter { $0.body["model"] as? String != "qwen3.5:9b" }.count, 0)
 
         XCTAssertNil(store.leakProblem(for: Conversation(title: "Autre", model: "copie"), model: "copie"), "les autres conversations restent libres")
+    }
+
+    /// La réflexion ralentit beaucoup qwen3.5:9b : ce mode a son propre réglage, coupé au départ.
+    func testThinkingHasItsOwnSettingInThisMode() async throws {
+        startStub(answer: "De la farine de riz [R1].")
+        let store = makeStore()
+        store.draftThinking = .on
+        XCTAssertEqual(store.currentThinking, .off)
+
+        store.send("Quelle farine pour les crêpes ?")
+        try await waitForReply(store)
+        XCTAssertEqual(StubOllama.calls(to: "/api/chat").first?.body["think"] as? Bool, false)
+
+        store.setThinking(.on)
+        XCTAssertEqual(store.currentThinking, .on)
+        XCTAssertEqual(ChatStore(directory: directory).reelsThinking, .on, "retenu au prochain lancement")
+        store.setThinking(.off)
+        store.setUsesReels(false)
+        XCTAssertEqual(store.currentThinking, .on, "hors de ce mode, la conversation garde le réglage habituel")
     }
 
     func testWebSearchIsCutAndCloudModelsAreRefused() {

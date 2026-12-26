@@ -52,6 +52,9 @@ final class ChatStore {
     var draftThinking = ThinkingSetting.on
     var draftWebSearch = false
     var draftUsesReels = false
+    /// Réflexion en mode « Mes réels », réglée à part et coupée au départ : avec qwen3.5:9b, elle multiplie
+    /// par six le temps d’une réponse qui ne fait que reprendre les notes.
+    var reelsThinking = ThinkingSetting.off
     /// Documents joints avant le premier message d’une nouvelle conversation.
     var draftDocuments: [DocumentRef] = []
 
@@ -94,6 +97,7 @@ final class ChatStore {
         draftProfileID = defaults.string(forKey: SettingsKey.lastProfileID) ?? ResponseProfile.balanced.id
         draftThinking = ThinkingSetting(rawValue: defaults.string(forKey: SettingsKey.lastThinking) ?? "") ?? .on
         draftWebSearch = defaults.bool(forKey: SettingsKey.lastWebSearch)
+        reelsThinking = ThinkingSetting(rawValue: defaults.string(forKey: SettingsKey.reelsThinking) ?? "") ?? .off
 
         // Rouvre la conversation affichée lors de la dernière utilisation.
         if let last = defaults.string(forKey: SettingsKey.lastConversationID),
@@ -116,7 +120,7 @@ final class ChatStore {
     /// Modèle qui répond : celui choisi, ou celui réservé aux réels quand ce mode est activé.
     var currentModel: String { answeringModel(for: selectedConversation) }
     var currentProfile: ResponseProfile { ResponseProfile.profile(id: selectedConversation?.profileID ?? draftProfileID) }
-    var currentThinking: ThinkingSetting { selectedConversation?.thinking ?? draftThinking }
+    var currentThinking: ThinkingSetting { thinking(for: selectedConversation) }
     var currentWebSearch: Bool { usesWebSearch(selectedConversation) }
 
     var canRegenerate: Bool {
@@ -166,6 +170,11 @@ final class ChatStore {
     }
 
     func setThinking(_ setting: ThinkingSetting) {
+        if currentUsesReels {
+            reelsThinking = setting
+            UserDefaults.standard.set(setting.rawValue, forKey: SettingsKey.reelsThinking)
+            return
+        }
         draftThinking = setting
         UserDefaults.standard.set(setting.rawValue, forKey: SettingsKey.lastThinking)
         updateSelected { $0.thinking = setting }

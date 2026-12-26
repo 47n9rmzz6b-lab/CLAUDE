@@ -33,6 +33,10 @@ extension ChatStore {
         return installedModel(ReelLibrary.answerModel) ?? ReelLibrary.answerModel
     }
 
+    func thinking(for conversation: Conversation?) -> ThinkingSetting {
+        usesReels(conversation) ? reelsThinking : conversation?.thinking ?? draftThinking
+    }
+
     func setUsesReels(_ enabled: Bool) {
         // Premier usage : on demande où sont les notes.
         if enabled, reels.folder == nil, !chooseReelsFolder() { return }
@@ -55,6 +59,16 @@ extension ChatStore {
 
     var missingReelModels: [String] {
         [ReelLibrary.indexModel, ReelLibrary.answerModel].filter { installedModel($0) == nil }
+    }
+
+    /// Ce qu’il reste à télécharger, et un avertissement si le modèle qui répond est trop gros pour ce Mac.
+    static func downloadMessage(for names: [String], installedMemory: Int64 = MacMemory.installed) -> String {
+        let list = names.map { "\($0) (\(ReelLibrary.downloadSizes[$0] ?? ""))" }.joined(separator: " et ")
+        let message = "Pour interroger vos réels sur ce Mac, il faut encore télécharger \(list)."
+        guard names.contains(ReelLibrary.answerModel),
+              MacMemory.isTooLarge(ReelLibrary.answerModelMemory, installed: installedMemory) else { return message }
+        return message + " Attention : \(ReelLibrary.answerModel) est trop gros pour la mémoire de ce Mac "
+            + "(\(MacMemory.text(installed: installedMemory))). Il risque d’être très lent et de ralentir vos autres apps."
     }
 
     /// Ce qui empêche encore d’interroger les réels, ou `nil` si tout est prêt.

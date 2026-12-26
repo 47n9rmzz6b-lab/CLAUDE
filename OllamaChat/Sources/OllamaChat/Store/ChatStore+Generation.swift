@@ -92,7 +92,7 @@ extension ChatStore {
         }
         var needed = promptTokens ?? estimatedPromptTokens(for: conversation)
         needed += ContextPlanner.replyReserve
-        if info(for: model).supportsThinking, (conversation?.thinking ?? draftThinking) != .off {
+        if info(for: model).supportsThinking, thinking(for: conversation) != .off {
             needed += ContextPlanner.thinkingReserve
         }
         if webSearch { needed += WebSearchService.tokenReserve(for: webSearchMode(for: model)) }
@@ -237,7 +237,7 @@ extension ChatStore {
             model: model,
             history: history,
             options: options.isEmpty ? nil : options,
-            think: thinkParameter(for: model, setting: conversation.thinking),
+            think: thinkParameter(for: model, setting: thinking(for: conversation)),
             webSearch: context.webSearch,
             documents: documents,
             usesReels: conversation.usesReels,

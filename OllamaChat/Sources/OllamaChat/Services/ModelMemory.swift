@@ -104,7 +104,9 @@ enum MacMemory {
     }
 
     /// Mémoire installée, comptée comme dans « À propos de ce Mac » : « 16 Go ».
-    static var installedText: String {
+    static var installedText: String { text(installed: installed) }
+
+    static func text(installed: Int64) -> String {
         ByteCountFormatter.string(fromByteCount: installed, countStyle: .memory)
     }
 }

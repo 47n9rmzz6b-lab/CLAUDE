@@ -190,12 +190,10 @@ struct ReelsBanner: View {
                 Button("Détails…") { store.showModelManager = true }
             }
         } else {
-            let sizes = [ReelLibrary.indexModel: "1,2 Go", ReelLibrary.answerModel: "6,6 Go"]
-            let list = names.map { "\($0) (\(sizes[$0] ?? ""))" }.joined(separator: " et ")
             InfoBanner(
                 icon: "square.and.arrow.down", tint: Theme.accent,
                 message: store.pull?.error.map { "Le téléchargement a échoué : \($0)" }
-                    ?? "Pour interroger vos réels sur ce Mac, il faut encore télécharger \(list)."
+                    ?? ChatStore.downloadMessage(for: names)
             ) {
                 Button(store.pull?.error == nil ? "Télécharger" : "Réessayer") { store.pullModels(names) }
             }

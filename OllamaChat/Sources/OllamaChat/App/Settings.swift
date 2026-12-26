@@ -33,6 +33,7 @@ enum SettingsKey {
 
     // Réels.
     static let reelsFolder = "reelsFolder"
+    static let reelsThinking = "reelsThinking"
 
     // Mémoire vive (RAM).
     static let keepAlive = "keepAlive"
@@ -60,6 +61,7 @@ enum AppDefaults {
             SettingsKey.serifResponses: true,
             SettingsKey.lastProfileID: ResponseProfile.balanced.id,
             SettingsKey.lastThinking: ThinkingSetting.on.rawValue,
+            SettingsKey.reelsThinking: ThinkingSetting.off.rawValue,
             SettingsKey.memoryEnabled: true,
             SettingsKey.memoryAutoExtract: true,
             SettingsKey.webSearchProvider: WebSearchProvider.ollama.rawValue,

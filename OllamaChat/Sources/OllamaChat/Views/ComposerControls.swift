@@ -415,7 +415,8 @@ struct ModelPicker: View {
     var body: some View {
         Menu {
             if store.currentUsesReels {
-                Text("« Mes réels » répond toujours avec \(ReelLibrary.answerModel)")
+                Text("« Mes réels » répond toujours avec \(ReelLibrary.answerModel)"
+                    + (store.isTooLarge(store.currentModel) ? ", trop gros pour ce Mac" : ""))
             } else if store.chatModels.isEmpty {
                 Text("Aucun modèle disponible")
             } else {

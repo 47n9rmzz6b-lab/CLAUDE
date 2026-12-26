@@ -344,6 +344,9 @@ final class ReelLibrary {
     /// Modèles demandés pour ce mode : l’un retrouve les notes, l’autre répond.
     static let indexModel = "bge-m3"
     static let answerModel = "qwen3.5:9b"
+    static let downloadSizes = [indexModel: "1,2 Go", answerModel: "6,6 Go"]
+    /// Mémoire vive que prend `answerModel` une fois chargé (mesurée), pour prévenir avant de le télécharger.
+    static let answerModelMemory: Int64 = 6_450_000_000
     /// Sauf si le profil de réponse ou les réglages en fixent une autre.
     static let temperature = 0.3
 

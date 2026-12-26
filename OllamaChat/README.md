@@ -43,9 +43,10 @@ Ollama Chat est une application Mac native pour discuter avec vos modèles [Olla
 
 - **Interroger vos réels** : si vous les gardez en notes Markdown (export pour Obsidian), le bouton « Mes réels », sous la zone de saisie, répond en français à partir de ces notes. Au premier clic, l’application demande leur dossier.
 - **Notes citées** : chaque information renvoie à sa note ([R1], [R2]…). La liste sous la réponse donne leur titre et leur lien Instagram. Ces liens viennent des notes, jamais du modèle.
-- **Tout reste sur votre Mac** : `bge-m3` (1,2 Go) retrouve les notes utiles et `qwen3.5:9b` (6,6 Go) répond ; l’application propose de les télécharger. Dans ce mode, la recherche web est coupée, et l’application refuse de répondre si Ollama tourne sur une autre machine ou avec un modèle « cloud ».
+- **Tout reste sur votre Mac** : `bge-m3` (1,2 Go) retrouve les notes utiles et `qwen3.5:9b` (6,6 Go) répond ; l’application propose de les télécharger. Il faut un Mac avec au moins 16 Go de mémoire. Dans ce mode, la recherche web est coupée, et l’application refuse de répondre si Ollama tourne sur une autre machine ou avec un modèle « cloud ».
+- **Réponses directes** : « Réfléchir » est coupé dans ce mode, car `qwen3.5:9b` mettrait environ six fois plus de temps. Vous pouvez l’activer.
 - **Vos notes ne changent pas** : l’application les lit, sans jamais les modifier ni les supprimer. Celles que vous ajoutez ou modifiez sont relues à la question suivante.
-- **Limite** : le modèle reçoit les passages les plus utiles, pas tout le dossier. Il ne peut donc pas compter les réels qui parlent d’un sujet.
+- **Limite** : le modèle reçoit les passages les plus utiles, pas tout le dossier. Une liste peut donc être incomplète, et il ne sait pas compter vos réels sur un sujet.
 
 **Mémoire vive (RAM)**
 
