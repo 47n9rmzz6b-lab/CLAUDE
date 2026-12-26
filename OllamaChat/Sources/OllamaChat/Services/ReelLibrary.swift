@@ -148,8 +148,9 @@ enum ReelSearch {
     /// Au-delà de ce nombre, seules restent les notes presque aussi proches de la question que la meilleure :
     /// une question précise en retient peu, une question large (« mes recettes ») davantage.
     static let usualNotes = 3
-    static let shareOfBest = 0.6
-    /// Score à partir duquel une note parle clairement du sujet (mesuré avec bge-m3).
+    /// Seuils mesurés avec bge-m3, qui donne à deux textes sans rapport un score d’environ 0,25.
+    static let maxGapToBest = 0.15
+    /// À partir de ce score, une note parle clairement du sujet.
     static let clearMatch = 0.4
     /// Longueur maximale des extraits donnés au modèle, titres et propriétés compris, en caractères.
     static let characterBudget = 11_000
@@ -221,7 +222,7 @@ enum ReelSearch {
         var length = 0
         let ranking = candidates.indices.filter { scores[$0] > 0 }.sorted { scores[$0] > scores[$1] }
         for position in ranking {
-            if groups.count >= usualNotes, scores[position] < shareOfBest * scores[ranking[0]] { break }
+            if groups.count >= usualNotes, scores[position] < scores[ranking[0]] - maxGapToBest { break }
             let (note, passage) = candidates[position]
             let key = passage.link.map(InstagramLink.identity) ?? "\(note.path)#\(passage.title ?? "")"
             let known = groups.firstIndex { $0.key == key }

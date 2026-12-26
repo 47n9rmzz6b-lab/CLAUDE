@@ -52,6 +52,24 @@ final class ModelMemoryTests: XCTestCase {
         XCTAssertEqual(ModelInfo.guessed(for: "x").memoryNeeded(weights: 5_000_000_000, contextLength: 8192), 6_000_000_000)
     }
 
+    /// Valeurs renvoyées par Ollama 0.40.26 pour qwen3.5:9b : une couche sur quatre garde le contexte.
+    func testHybridModelKeepsLessContext() {
+        var info = ModelInfo.guessed(for: "qwen3.5:9b")
+        info.readArchitecture([
+            "general.architecture": "qwen35",
+            "qwen35.context_length": 262144,
+            "qwen35.block_count": 32,
+            "qwen35.embedding_length": 4096,
+            "qwen35.attention.head_count": 16,
+            "qwen35.attention.head_count_kv": 4,
+            "qwen35.attention.key_length": 256,
+            "qwen35.attention.value_length": 256,
+            "qwen35.attention.recurrent_layers": .array((1...32).map { .bool($0 % 4 != 0) }),
+        ])
+        XCTAssertEqual(info.contextBytesPerToken, 32_768)
+        XCTAssertEqual(info.contextMemory(for: 8192), 268_435_456)
+    }
+
     /// Tailles relevées avec Ollama 0.40.22 sur un Mac : le contexte seul, sans les poids du modèle.
     func testWeightsMissingFromTheReportedSizeAreAdded() {
         var info = ModelInfo.guessed(for: "qwen3:0.6b")

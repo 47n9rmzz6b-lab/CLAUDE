@@ -122,8 +122,13 @@ struct ModelInfo: Equatable {
         let headSize = value("embedding_length").map { $0 / heads }
         guard let keySize = value("attention.key_length") ?? headSize,
               let valueSize = value("attention.value_length") ?? headSize else { return }
+        // Modèle hybride (qwen3.5) : ses couches récurrentes ne gardent qu’un résumé du contexte.
+        var fullLayers = layers
+        if case .array(let recurrent)? = details["\(prefix).attention.recurrent_layers"] {
+            fullLayers -= recurrent.filter { $0 == .bool(true) }.count
+        }
         // Une clé et une valeur par couche et par tête, sur 16 bits (réglage par défaut d’Ollama).
-        let bytes = layers * (value("attention.head_count_kv") ?? heads) * (keySize + valueSize) * 2
+        let bytes = fullLayers * (value("attention.head_count_kv") ?? heads) * (keySize + valueSize) * 2
         contextBytesPerToken = bytes > 0 ? bytes : nil
     }
 
