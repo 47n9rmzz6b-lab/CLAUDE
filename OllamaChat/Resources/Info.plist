@@ -19,9 +19,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.1</string>
+	<string>1.2</string>
 	<key>CFBundleVersion</key>
-	<string>2</string>
+	<string>3</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
 	<key>LSMinimumSystemVersion</key>
@@ -34,6 +34,12 @@
 	</dict>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Ollama Chat lit le dossier de notes que vous avez choisi, sans rien y modifier.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Ollama Chat lit le dossier de notes que vous avez choisi, sans rien y modifier.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Ollama Chat lit le dossier de notes que vous avez choisi, sans rien y modifier.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Ollama Chat utilise le micro pour la dictée de vos messages.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

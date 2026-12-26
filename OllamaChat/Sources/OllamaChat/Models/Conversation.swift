@@ -33,12 +33,13 @@ enum ThinkingSetting: String, Codable, CaseIterable {
 }
 
 /// Étape visible pendant la préparation d’une réponse : recherche web, lecture d’une page,
-/// consultation des documents joints.
+/// consultation des documents joints ou des notes de réels.
 struct ToolStep: Codable, Equatable, Identifiable {
     enum Kind: String, Codable {
         case search
         case fetch
         case documents
+        case reels
     }
 
     var id = UUID()
@@ -49,7 +50,8 @@ struct ToolStep: Codable, Equatable, Identifiable {
     var error: String?
 }
 
-/// Source citable dans une réponse : résultat web ([1], [2]…) ou passage d’un document ([D1]…).
+/// Source citable dans une réponse : résultat web ([1], [2]…), passage d’un document ([D1]…)
+/// ou note de réel ([R1]…).
 struct Source: Codable, Equatable, Identifiable, Hashable {
     var tag: String
     var title: String
@@ -152,6 +154,8 @@ struct Conversation: Identifiable, Codable, Equatable {
     var profileID: String
     var thinking: ThinkingSetting
     var webSearch: Bool
+    /// Les réponses s’appuient sur les notes de réels de l’utilisateur.
+    var usesReels: Bool
     var documents: [DocumentRef]
     /// Nombre de messages déjà examinés pour en tirer des souvenirs.
     var memoryProcessedCount: Int
@@ -161,7 +165,8 @@ struct Conversation: Identifiable, Codable, Equatable {
         model: String,
         profileID: String = ResponseProfile.balanced.id,
         thinking: ThinkingSetting = .on,
-        webSearch: Bool = false
+        webSearch: Bool = false,
+        usesReels: Bool = false
     ) {
         id = UUID()
         self.title = title
@@ -174,13 +179,14 @@ struct Conversation: Identifiable, Codable, Equatable {
         self.profileID = profileID
         self.thinking = thinking
         self.webSearch = webSearch
+        self.usesReels = usesReels
         documents = []
         memoryProcessedCount = 0
     }
 
     enum CodingKeys: String, CodingKey {
         case id, title, model, messages, createdAt, updatedAt
-        case titleIsCustom, titleGenerated, profileID, thinking, webSearch, documents, memoryProcessedCount
+        case titleIsCustom, titleGenerated, profileID, thinking, webSearch, usesReels, documents, memoryProcessedCount
     }
 
     init(from decoder: Decoder) throws {
@@ -197,6 +203,7 @@ struct Conversation: Identifiable, Codable, Equatable {
         profileID = try container.decodeIfPresent(String.self, forKey: .profileID) ?? ResponseProfile.balanced.id
         thinking = try container.decodeIfPresent(ThinkingSetting.self, forKey: .thinking) ?? .on
         webSearch = try container.decodeIfPresent(Bool.self, forKey: .webSearch) ?? false
+        usesReels = try container.decodeIfPresent(Bool.self, forKey: .usesReels) ?? false
         documents = try container.decodeIfPresent([DocumentRef].self, forKey: .documents) ?? []
         // Les conversations antérieures ne sont pas relues pour la mémoire.
         memoryProcessedCount = try container.decodeIfPresent(Int.self, forKey: .memoryProcessedCount) ?? messages.count

@@ -32,6 +32,7 @@ struct PromptContext {
     var memories: [String] = []
     var webSearch: WebSearchMode = .none
     var documentNames: [String] = []
+    var usesReels = false
     var now = Date()
 }
 
@@ -85,6 +86,16 @@ enum PromptBuilder {
             L’utilisateur a joint des documents : \(names). Les extraits utiles accompagnent sa question. \
             Appuie-toi sur eux, cite-les avec leur repère entre crochets, par exemple [D1], \
             et dis clairement quand l’information demandée n’y figure pas.
+            """)
+        }
+
+        if context.usesReels {
+            sections.append("""
+            L’utilisateur interroge ses réels Instagram, enregistrés sous forme de notes. Des extraits de ces notes \
+            accompagnent sa question. Réponds en français, uniquement à partir de ces extraits. \
+            Après chaque information, cite la note dont elle vient avec son repère entre crochets, par exemple [R1]. \
+            N’écris aucune adresse web : l’application ajoute les liens Instagram sous ta réponse. \
+            Si les extraits ne répondent pas à la question, dis-le clairement, sans rien inventer.
             """)
         }
 

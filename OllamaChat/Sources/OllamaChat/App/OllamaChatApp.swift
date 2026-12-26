@@ -56,6 +56,11 @@ struct OllamaChatApp: App {
                     set: { store.setWebSearch($0) }
                 ))
                 .keyboardShortcut("i", modifiers: [.command, .option])
+                .disabled(store.mustStayLocal(store.selectedConversation))
+                Toggle("Interroger mes réels", isOn: Binding(
+                    get: { store.currentUsesReels },
+                    set: { store.setUsesReels($0) }
+                ))
                 Menu("Profil de réponse") {
                     ForEach(Array(ResponseProfile.all.enumerated()), id: \.element.id) { position, profile in
                         Button(profile.name) { store.selectProfile(profile.id) }

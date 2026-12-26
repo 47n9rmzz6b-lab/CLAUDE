@@ -38,8 +38,18 @@ struct OllamaModel: Identifiable, Decodable, Hashable {
     let size: Int64?
     let digest: String?
     let details: Details?
+    /// Serveur qui exécute le modèle, pour ceux qu’Ollama propose « dans le cloud ».
+    var remoteHost: String?
+
+    enum CodingKeys: String, CodingKey {
+        case name, size, digest, details
+        case remoteHost = "remote_host"
+    }
 
     var id: String { name }
+
+    /// Le modèle ne s’exécute pas sur cette machine : les messages partent sur les serveurs d’Ollama.
+    var runsInCloud: Bool { remoteHost?.isEmpty == false || name.hasSuffix("cloud") }
 
     var summary: String {
         var parts: [String] = []

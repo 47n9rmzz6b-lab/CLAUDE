@@ -119,6 +119,7 @@ struct StatusBanners: View {
     var body: some View {
         VStack(spacing: 8) {
             ConnectionBanner()
+            ReelsBanner()
             ContextOverflowBanner(draft: draft)
             WebSearchSetupBanner()
         }
@@ -151,6 +152,70 @@ struct ConnectionBanner: View {
                 Button("Télécharger un modèle…") { store.showModelManager = true }
             }
         default:
+            EmptyView()
+        }
+    }
+}
+
+/// Mode « Mes réels » : ce qu’il manque pour l’utiliser, ou l’avancement de l’indexation.
+struct ReelsBanner: View {
+    @Environment(ChatStore.self) private var store
+
+    var body: some View {
+        if store.currentUsesReels, store.isConnected {
+            switch store.reelsProblem {
+            case .missingModels(let names)?:
+                missingModels(names)
+            case let problem?:
+                InfoBanner(icon: "film.stack", tint: .orange, message: problem.errorDescription ?? "") {
+                    if problem == .noFolder {
+                        Button("Choisir le dossier…") { store.chooseReelsFolder() }
+                    } else {
+                        SettingsLink { Text("Réglages…") }
+                    }
+                }
+            case nil:
+                indexing
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func missingModels(_ names: [String]) -> some View {
+        if let pull = store.pull, pull.isActive {
+            InfoBanner(
+                icon: "square.and.arrow.down", tint: Theme.accent,
+                message: "Téléchargement de \(pull.model) : \(Int(((pull.fraction ?? 0) * 100).rounded())) %"
+            ) {
+                Button("Détails…") { store.showModelManager = true }
+            }
+        } else {
+            let sizes = [ReelLibrary.indexModel: "1,2 Go", ReelLibrary.answerModel: "6,6 Go"]
+            let list = names.map { "\($0) (\(sizes[$0] ?? ""))" }.joined(separator: " et ")
+            InfoBanner(
+                icon: "square.and.arrow.down", tint: Theme.accent,
+                message: store.pull?.error.map { "Le téléchargement a échoué : \($0)" }
+                    ?? "Pour interroger vos réels sur ce Mac, il faut encore télécharger \(list)."
+            ) {
+                Button(store.pull?.error == nil ? "Télécharger" : "Réessayer") { store.pullModels(names) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var indexing: some View {
+        switch store.reels.status {
+        case .indexing(let done, let total):
+            InfoBanner(icon: "film.stack", tint: Theme.accent, message: "Indexation de vos réels : \(done) sur \(total) notes") {
+                ProgressView(value: Double(done), total: Double(max(total, 1)))
+                    .frame(width: 90)
+            }
+        case .failed(let message):
+            InfoBanner(icon: "film.stack", tint: .orange, message: message) {
+                Button("Réessayer") { store.refreshReels() }
+                Button("Changer de dossier…") { store.chooseReelsFolder() }
+            }
+        case .idle, .reading:
             EmptyView()
         }
     }

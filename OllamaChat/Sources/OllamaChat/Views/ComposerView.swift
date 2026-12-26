@@ -23,6 +23,7 @@ struct ComposerView: View {
             && !store.isGenerating
             && !store.currentModel.isEmpty
             && !store.imagesNeedVisionModel
+            && (!store.currentUsesReels || store.reelsProblem == nil)
     }
 
     var body: some View {
@@ -48,16 +49,9 @@ struct ComposerView: View {
                 .frame(height: editorHeight)
             }
 
-            HStack(spacing: 6) {
-                AttachButton()
-                WebSearchToggle()
-                ThinkingControl()
-                ProfileMenu()
-                Spacer(minLength: 8)
-                ContextGauge(draft: text)
-                ModelPicker()
-                DictationButton(text: $text)
-                sendButton
+            ViewThatFits(in: .horizontal) {
+                toolbar
+                toolbar.environment(\.composerIsCompact, true)
             }
         }
         .padding(.horizontal, 16)
@@ -72,6 +66,21 @@ struct ComposerView: View {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .strokeBorder(Theme.border)
         )
+    }
+
+    private var toolbar: some View {
+        HStack(spacing: 6) {
+            AttachButton()
+            WebSearchToggle()
+            ReelsToggle()
+            ThinkingControl()
+            ProfileMenu()
+            Spacer(minLength: 8)
+            ContextGauge(draft: text)
+            ModelPicker()
+            DictationButton(text: $text)
+            sendButton
+        }
     }
 
     @ViewBuilder

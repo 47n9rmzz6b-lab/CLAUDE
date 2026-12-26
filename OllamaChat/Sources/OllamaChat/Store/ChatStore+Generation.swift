@@ -16,10 +16,11 @@ extension ChatStore {
         } else {
             var conversation = Conversation(
                 title: Self.makeTitle(from: text.isEmpty ? "Image" : text),
-                model: currentModel,
+                model: draftModel,
                 profileID: draftProfileID,
                 thinking: draftThinking,
-                webSearch: draftWebSearch
+                webSearch: draftWebSearch,
+                usesReels: draftUsesReels
             )
             conversation.documents = draftDocuments
             draftDocuments = []
@@ -38,15 +39,18 @@ extension ChatStore {
         generate(in: conversationID)
     }
 
-    /// Question posée depuis la saisie rapide : une nouvelle conversation, sans les images ni les
-    /// documents préparés dans la fenêtre principale, qui restent pour la conversation en cours de préparation.
+    /// Question posée depuis la saisie rapide : une nouvelle conversation, sans les images, les documents
+    /// ni le mode « Mes réels » préparés dans la fenêtre principale, qui restent pour la suivante.
     func quickAsk(_ text: String) {
         guard !isGenerating else { return }
         let documents = draftDocuments
+        let usesReels = draftUsesReels
         draftDocuments = []
+        draftUsesReels = false
         newConversation()
         send(text, images: [])
         draftDocuments = documents
+        draftUsesReels = usesReels
     }
 
     func regenerate() {
@@ -73,17 +77,17 @@ extension ChatStore {
     // MARK: - Contexte
 
     /// Taille de contexte d’une conversation, ou de l’écran « Nouvelle conversation » (`nil` : valeur
-    /// par défaut d’Ollama). C’est celle des réglages ; avec des documents ou la recherche web, elle
+    /// par défaut d’Ollama). C’est celle des réglages ; avec des documents, des réels ou la recherche web, elle
     /// s’agrandit seulement si l’ensemble n’y tient pas, car un grand contexte prend beaucoup de mémoire.
     /// `promptTokens` évite de refaire l’estimation quand l’appelant l’a déjà.
     func contextLength(for conversation: Conversation?, promptTokens: Int? = nil) -> Int? {
         let setting = UserDefaults.standard.integer(forKey: SettingsKey.contextLength)
         guard setting > 0 else { return nil }
-        let model = conversation?.model ?? draftModel
+        let model = answeringModel(for: conversation)
         let maximum = info(for: model).maxContextLength
-        let webSearch = conversation?.webSearch ?? draftWebSearch
+        let webSearch = usesWebSearch(conversation)
         let documents = conversation?.documents ?? draftDocuments
-        guard webSearch || documents.contains(where: { $0.status != .failed }) else {
+        guard webSearch || usesReels(conversation) || documents.contains(where: { $0.status != .failed }) else {
             return ContextPlanner.length(setting: setting, modelMaximum: maximum)
         }
         var needed = promptTokens ?? estimatedPromptTokens(for: conversation)
@@ -100,9 +104,10 @@ extension ChatStore {
         let documents = conversation?.documents ?? draftDocuments
         let context = promptContext(
             profileID: conversation?.profileID ?? draftProfileID,
-            webSearch: conversation?.webSearch ?? draftWebSearch,
-            model: conversation?.model ?? draftModel,
-            documents: documents
+            webSearch: usesWebSearch(conversation),
+            model: answeringModel(for: conversation),
+            documents: documents,
+            usesReels: usesReels(conversation)
         )
         var total = TokenEstimator.tokens(in: PromptBuilder.systemPrompt(context) ?? "")
         for message in conversation?.messages ?? [] {
@@ -111,6 +116,7 @@ extension ChatStore {
             total += message.images.count * TokenEstimator.tokensPerImage
         }
         total += DocumentService.excerptBudgetTokens(for: documents)
+        if usesReels(conversation) { total += TokenEstimator.tokens(forCharacterCount: ReelSearch.characterBudget) }
         total += TokenEstimator.tokens(in: draft)
         return total
     }
@@ -120,7 +126,7 @@ extension ChatStore {
     func generate(in conversationID: UUID) {
         guard let index = index(of: conversationID) else { return }
         let conversation = conversations[index]
-        let model = conversation.model
+        let model = answeringModel(for: conversation)
         let assistant = ChatMessage(role: .assistant, content: "", model: model)
         conversations[index].messages.append(assistant)
         let messageID = assistant.id
@@ -135,6 +141,7 @@ extension ChatStore {
 
         let client: OllamaClient
         do {
+            if let problem = leakProblem(for: conversation, model: model) { throw problem }
             client = try makeClient()
         } catch {
             let text = describe(error)
@@ -160,11 +167,15 @@ extension ChatStore {
         var think: OllamaClient.Think?
         var webSearch: WebSearchMode
         var documents: [DocumentRef]
-        /// Texte de la dernière question, pour la recherche web préalable et les documents.
-        var question: String
+        var usesReels: Bool
+        /// Questions de l’utilisateur, dans l’ordre.
+        var questions: [String]
+
+        /// Celle à laquelle répondre, pour la recherche web préalable, les documents et les réels.
+        var question: String { questions.last ?? "" }
     }
 
-    func promptContext(profileID: String, webSearch: Bool, model: String, documents: [DocumentRef]) -> PromptContext {
+    func promptContext(profileID: String, webSearch: Bool, model: String, documents: [DocumentRef], usesReels: Bool = false) -> PromptContext {
         let defaults = UserDefaults.standard
         var context = PromptContext(profile: ResponseProfile.profile(id: profileID))
         context.aboutMe = defaults.string(forKey: SettingsKey.aboutMe) ?? ""
@@ -172,19 +183,21 @@ extension ChatStore {
         context.memories = memoriesForPrompt()
         context.webSearch = webSearch ? webSearchMode(for: model) : .none
         context.documentNames = documents.filter { $0.status != .failed }.map(\.name)
+        context.usesReels = usesReels
         return context
     }
 
     func makeRequest(for conversation: Conversation) -> ReplyRequest {
-        let model = conversation.model
+        let model = answeringModel(for: conversation)
         let modelInfo = info(for: model)
         // Les documents encore en lecture sont attendus au moment de la réponse (prepareContext).
         let documents = conversation.documents.filter { $0.status != .failed }
         let context = promptContext(
             profileID: conversation.profileID,
-            webSearch: conversation.webSearch,
+            webSearch: usesWebSearch(conversation),
             model: model,
-            documents: documents
+            documents: documents,
+            usesReels: conversation.usesReels
         )
 
         var history: [OllamaClient.Message] = []
@@ -195,7 +208,9 @@ extension ChatStore {
         var imageBudget = 4
         var messages: [OllamaClient.Message] = []
         for message in conversation.messages.reversed() {
-            let content = message.role == .assistant ? ThinkingParser.split(message.content).answer : message.content
+            var content = message.role == .assistant ? ThinkingParser.split(message.content).answer : message.content
+            // Les repères [R1]… d’une ancienne réponse ne désignent pas les notes de la nouvelle question.
+            if message.role == .assistant, message.citesReels { content = ReelCitations.clean(content, known: []) }
             // Une réponse vide (erreur, arrêt immédiat) n’apporte rien au modèle.
             if message.role == .assistant && content.isEmpty { continue }
             var images: [String]?
@@ -207,8 +222,6 @@ extension ChatStore {
             messages.append(.init(role: message.role.rawValue, content: content, images: images))
         }
         history.append(contentsOf: messages.reversed())
-
-        let question = conversation.messages.last(where: { $0.role == .user && $0.kind == .normal })?.content ?? ""
 
         var options = OllamaClient.Options()
         let defaults = UserDefaults.standard
@@ -226,7 +239,8 @@ extension ChatStore {
             think: thinkParameter(for: model, setting: conversation.thinking),
             webSearch: context.webSearch,
             documents: documents,
-            question: question
+            usesReels: conversation.usesReels,
+            questions: conversation.messages.filter { $0.role == .user && $0.kind == .normal }.map(\.content)
         )
     }
 
@@ -336,6 +350,7 @@ extension ChatStore {
         }
         updateMessage(messageID, in: conversationID) { message in
             for index in message.steps.indices { message.steps[index].isRunning = false }
+            if request.usesReels { message.keepCitedReels() }
         }
         return options?.numCtx
     }

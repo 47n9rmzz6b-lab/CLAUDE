@@ -2,13 +2,33 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+private struct ComposerIsCompactKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Barre de saisie trop étroite : les boutons n’affichent que leur icône.
+    var composerIsCompact: Bool {
+        get { self[ComposerIsCompactKey.self] }
+        set { self[ComposerIsCompactKey.self] = newValue }
+    }
+}
+
 /// Bouton rond et discret de la barre de saisie ; `isOn` le met en couleur.
 private struct ComposerIconLabel: View {
+    @Environment(\.composerIsCompact) private var isCompact
     let systemImage: String
     var isOn = false
-    var text: String?
+    var label: String?
+
+    init(systemImage: String, isOn: Bool = false, text: String? = nil) {
+        self.systemImage = systemImage
+        self.isOn = isOn
+        label = text
+    }
 
     var body: some View {
+        let text = isCompact ? nil : label
         HStack(spacing: 4) {
             Image(systemName: systemImage)
                 .font(.system(size: 13, weight: .medium))
@@ -159,13 +179,34 @@ struct WebSearchToggle: View {
 
     var body: some View {
         let isOn = store.currentWebSearch
+        let isBlocked = store.mustStayLocal(store.selectedConversation)
         Button {
             store.setWebSearch(!isOn)
         } label: {
             ComposerIconLabel(systemImage: "globe", isOn: isOn, text: isOn ? "Web" : nil)
         }
         .buttonStyle(.plain)
-        .help(isOn ? "Recherche web activée : le modèle peut chercher sur Internet" : "Autoriser la recherche sur Internet")
+        .disabled(isBlocked)
+        .opacity(isBlocked ? 0.45 : 1)
+        .help(isBlocked
+            ? "Recherche web coupée : cette conversation utilise vos réels, qui restent sur ce Mac"
+            : isOn ? "Recherche web activée : le modèle peut chercher sur Internet" : "Autoriser la recherche sur Internet")
+    }
+}
+
+/// Bouton « Mes réels » : les réponses s’appuient sur les notes du dossier choisi.
+struct ReelsToggle: View {
+    @Environment(ChatStore.self) private var store
+
+    var body: some View {
+        let isOn = store.currentUsesReels
+        Button {
+            store.setUsesReels(!isOn)
+        } label: {
+            ComposerIconLabel(systemImage: "film.stack", isOn: isOn, text: isOn ? "Mes réels" : nil)
+        }
+        .buttonStyle(.plain)
+        .help(isOn ? "Les réponses s’appuient sur vos notes de réels, sans quitter ce Mac" : "Interroger mes réels")
     }
 }
 
@@ -221,6 +262,7 @@ struct ThinkingControl: View {
 
 struct ProfileMenu: View {
     @Environment(ChatStore.self) private var store
+    @Environment(\.composerIsCompact) private var isCompact
 
     var body: some View {
         let current = store.currentProfile
@@ -232,7 +274,11 @@ struct ProfileMenu: View {
             }
             .pickerStyle(.inline)
         } label: {
-            Label(current.name, systemImage: current.icon)
+            if isCompact {
+                Image(systemName: current.icon)
+            } else {
+                Label(current.name, systemImage: current.icon)
+            }
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
@@ -368,7 +414,9 @@ struct ModelPicker: View {
 
     var body: some View {
         Menu {
-            if store.chatModels.isEmpty {
+            if store.currentUsesReels {
+                Text("« Mes réels » répond toujours avec \(ReelLibrary.answerModel)")
+            } else if store.chatModels.isEmpty {
                 Text("Aucun modèle disponible")
             } else {
                 Picker("Modèle", selection: Binding(get: { store.currentModel }, set: { store.selectModel($0) })) {

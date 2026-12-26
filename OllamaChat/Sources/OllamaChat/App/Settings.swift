@@ -31,6 +31,9 @@ enum SettingsKey {
     // Documents.
     static let embeddingModel = "embeddingModel"
 
+    // Réels.
+    static let reelsFolder = "reelsFolder"
+
     // Mémoire vive (RAM).
     static let keepAlive = "keepAlive"
 

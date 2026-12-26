@@ -210,7 +210,7 @@ private struct AssistantMessageView: View {
                 StreamingIndicator()
             }
             if !message.sources.isEmpty && !isStreaming {
-                SourcesView(sources: message.sources)
+                SourcesView(title: sourcesTitle, sources: message.sources)
             }
             if let error = message.errorText {
                 ErrorView(message: error, onRetry: isLast ? retry : nil)
@@ -230,6 +230,11 @@ private struct AssistantMessageView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .onHover { isHovering = $0 }
+    }
+
+    private var sourcesTitle: String {
+        guard message.citesReels else { return "Sources" }
+        return message.citedReels.isEmpty ? "Notes consultées" : "Notes citées"
     }
 
     private func retry() {
@@ -330,6 +335,7 @@ private struct ToolStepsView: View {
         case .search: return "magnifyingglass"
         case .fetch: return "globe"
         case .documents: return "doc.text.magnifyingglass"
+        case .reels: return "film.stack"
         }
     }
 
@@ -337,18 +343,19 @@ private struct ToolStepsView: View {
         switch step.kind {
         case .search: return "Recherche : « \(step.detail) »"
         case .fetch: return "Lecture de \(step.detail)"
-        case .documents: return step.detail
+        case .documents, .reels: return step.detail
         }
     }
 }
 
-/// Sources citées : liens web numérotés et passages de documents.
+/// Sources citées : liens web numérotés, passages de documents, notes de réels avec leur lien Instagram.
 private struct SourcesView: View {
+    let title: String
     let sources: [Source]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Sources")
+            Text(title)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
             ForEach(sources) { source in

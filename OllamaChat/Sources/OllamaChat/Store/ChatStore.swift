@@ -51,6 +51,7 @@ final class ChatStore {
     var draftProfileID = ResponseProfile.balanced.id
     var draftThinking = ThinkingSetting.on
     var draftWebSearch = false
+    var draftUsesReels = false
     /// Documents joints avant le premier message d’une nouvelle conversation.
     var draftDocuments: [DocumentRef] = []
 
@@ -61,6 +62,7 @@ final class ChatStore {
     var editingMessageID: UUID?
 
     let memory: MemoryStore
+    let reels: ReelLibrary
     let dictation = DictationController()
 
     /// La sélection vient de changer au clavier dans la barre latérale (flèches) : la zone de saisie
@@ -69,6 +71,8 @@ final class ChatStore {
 
     @ObservationIgnored var generationTask: Task<Void, Never>?
     @ObservationIgnored var pullTask: Task<Void, Never>?
+    /// Modèles à télécharger ensuite.
+    @ObservationIgnored var pullQueue: [String] = []
     @ObservationIgnored var modelInfoDigests: [String: String] = [:]
     @ObservationIgnored var memoryTask: Task<Void, Never>?
     /// Numéro de la file d’extraction en cours : une file interrompue ne touche plus à `memoryTask`.
@@ -81,6 +85,7 @@ final class ChatStore {
     /// `directory` : dossier des données (les tests en utilisent un autre que celui de l’app).
     init(directory: URL = AppPaths.support) {
         memory = MemoryStore(url: directory.appending(path: "memories.json", directoryHint: .notDirectory))
+        reels = ReelLibrary(url: directory.appending(path: "reels.index", directoryHint: .notDirectory))
         storeURL = directory.appending(path: "conversations.json", directoryHint: .notDirectory)
         conversations = Self.load(from: storeURL)
 
@@ -108,10 +113,11 @@ final class ChatStore {
         return conversations.first { $0.id == selectedID }
     }
 
-    var currentModel: String { selectedConversation?.model ?? draftModel }
+    /// Modèle qui répond : celui choisi, ou celui réservé aux réels quand ce mode est activé.
+    var currentModel: String { answeringModel(for: selectedConversation) }
     var currentProfile: ResponseProfile { ResponseProfile.profile(id: selectedConversation?.profileID ?? draftProfileID) }
     var currentThinking: ThinkingSetting { selectedConversation?.thinking ?? draftThinking }
-    var currentWebSearch: Bool { selectedConversation?.webSearch ?? draftWebSearch }
+    var currentWebSearch: Bool { usesWebSearch(selectedConversation) }
 
     var canRegenerate: Bool {
         !isGenerating && selectedConversation?.messages.last?.role == .assistant
@@ -166,6 +172,7 @@ final class ChatStore {
     }
 
     func setWebSearch(_ enabled: Bool) {
+        guard !enabled || !mustStayLocal(selectedConversation) else { return }
         draftWebSearch = enabled
         UserDefaults.standard.set(enabled, forKey: SettingsKey.lastWebSearch)
         updateSelected { $0.webSearch = enabled }

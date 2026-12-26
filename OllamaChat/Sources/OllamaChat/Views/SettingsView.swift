@@ -15,10 +15,12 @@ struct SettingsView: View {
                 .tabItem { Label("Recherche web", systemImage: "globe") }
             DocumentSettings()
                 .tabItem { Label("Documents", systemImage: "doc.text.magnifyingglass") }
+            ReelsSettings()
+                .tabItem { Label("Mes réels", systemImage: "film.stack") }
             DictationSettings()
                 .tabItem { Label("Dictée", systemImage: "mic") }
         }
-        .frame(width: 620, height: 520)
+        .frame(width: 700, height: 520)
     }
 }
 
@@ -403,6 +405,70 @@ private struct DocumentSettings: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+// MARK: - Mes réels
+
+private struct ReelsSettings: View {
+    @Environment(ChatStore.self) private var store
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Dossier") {
+                    Text(store.reels.folderPath.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "aucun")
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                LabeledContent("Notes indexées", value: status)
+                HStack {
+                    Button(store.reels.folder == nil ? "Choisir le dossier…" : "Changer de dossier…") {
+                        store.chooseReelsFolder()
+                    }
+                    if store.reels.folder != nil {
+                        Button("Mettre à jour") { store.startReelsUpdate() }
+                            .disabled(store.reels.isUpdating || store.reelsProblem != nil)
+                        Button("Oublier ce dossier") { store.reels.setFolder(nil) }
+                    }
+                }
+                if let problem = store.reels.folder == nil ? nil : store.reelsProblem {
+                    Text(problem.errorDescription ?? "")
+                        .font(.callout)
+                        .foregroundStyle(.orange)
+                }
+            } header: {
+                Text("Notes de vos réels")
+            } footer: {
+                Text("Vos notes Markdown sont lues, jamais modifiées ni supprimées. « Oublier ce dossier » n’efface que l’index de l’app. Les notes nouvelles ou modifiées sont relues à chaque question.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                LabeledContent("Retrouver les notes", value: ReelLibrary.indexModel)
+                LabeledContent("Répondre", value: ReelLibrary.answerModel)
+            } header: {
+                Text("Modèles")
+            } footer: {
+                Text("Tout reste sur ce Mac : la recherche web est coupée dans ce mode, et l’app refuse de répondre si Ollama tourne sur une autre machine. Activez le mode avec le bouton « Mes réels » de la zone de saisie.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .task { await store.reels.loadSummary() }
+    }
+
+    private var status: String {
+        switch store.reels.status {
+        case .reading: return "lecture du dossier…"
+        case .indexing(let done, let total): return "\(done) sur \(total)…"
+        case .failed(let message): return message
+        case .idle:
+            guard let count = store.reels.noteCount else { return "aucune" }
+            let date = store.reels.updatedAt.map { ", mises à jour \($0.formatted(.relative(presentation: .named)))" } ?? ""
+            return "\(count.formatted())\(date)"
+        }
     }
 }
 

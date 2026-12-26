@@ -39,6 +39,14 @@ Ollama Chat est une application Mac native pour discuter avec vos modèles [Olla
 - **Saisie rapide** : depuis n’importe quelle application, ⌥Espace ouvre un champ pour poser une question. Le raccourci se change dans les réglages.
 - **Dictée** : cliquez sur le micro et parlez. La reconnaissance se fait sur le Mac quand la langue le permet.
 
+**Mes réels Instagram**
+
+- **Interroger vos réels** : si vous les gardez en notes Markdown (export pour Obsidian), le bouton « Mes réels », sous la zone de saisie, répond en français à partir de ces notes. Au premier clic, l’application demande leur dossier.
+- **Notes citées** : chaque information renvoie à sa note ([R1], [R2]…). La liste sous la réponse donne leur titre et leur lien Instagram. Ces liens viennent des notes, jamais du modèle.
+- **Tout reste sur votre Mac** : `bge-m3` (1,2 Go) retrouve les notes utiles et `qwen3.5:9b` (6,6 Go) répond ; l’application propose de les télécharger. Dans ce mode, la recherche web est coupée, et l’application refuse de répondre si Ollama tourne sur une autre machine ou avec un modèle « cloud ».
+- **Vos notes ne changent pas** : l’application les lit, sans jamais les modifier ni les supprimer. Celles que vous ajoutez ou modifiez sont relues à la question suivante.
+- **Limite** : le modèle reçoit les passages les plus utiles, pas tout le dossier. Il ne peut donc pas compter les réels qui parlent d’un sujet.
+
 **Mémoire vive (RAM)**
 
 - **Voir et libérer** : quand un modèle est chargé, le bas de la barre latérale indique la mémoire qu’il occupe. **Libérer** la rend aussitôt au Mac ; le modèle se recharge à la question suivante.
@@ -130,7 +138,7 @@ L’application ne pilote pas le Terminal. Elle parle directement au serveur Oll
 
 - `/api/chat` pour les réponses : en flux, avec la réflexion (`think`), les outils de recherche web, les images et, pour les souvenirs, une réponse au format JSON imposé ;
 - `/api/show`, pour savoir ce que sait faire chaque modèle et la taille de contexte qu’il accepte ;
-- `/api/embed`, pour indexer les documents ;
+- `/api/embed`, pour indexer les documents et les notes de réels ;
 - `/api/tags`, pour la liste des modèles ;
 - `/api/pull` et `/api/delete`, pour télécharger et supprimer des modèles ;
 - `/api/ps`, pour savoir quels modèles sont chargés, et `/api/generate` avec `keep_alive: 0`, pour les décharger.
@@ -141,7 +149,8 @@ Vos données restent sur votre Mac, dans `~/Library/Application Support/OllamaCh
 
 - `conversations.json` : les conversations ;
 - `memories.json` : les souvenirs ;
-- `attachments/` : les images jointes et le texte découpé des documents.
+- `attachments/` : les images jointes et le texte découpé des documents ;
+- `reels.index` : le texte découpé des notes de réels. « Oublier ce dossier », dans Réglages › Mes réels, l’efface.
 
 La clé API de la recherche web est gardée dans le trousseau de macOS. Seules sortent du Mac les recherches web (envoyées au service choisi, avec les pages consultées) et, pour les langues que le Mac ne reconnaît pas lui-même, la dictée, traitée par Apple.
 
@@ -159,7 +168,7 @@ OllamaChat/
 │   ├── App/                       Point d’entrée, menus, réglages, couleurs
 │   ├── Models/                    Conversations, messages, profils de réponse
 │   ├── Ollama/OllamaClient.swift  Client de l’API Ollama (flux, outils, embeddings)
-│   ├── Services/                  Prompt système, mémoire, recherche web, documents,
+│   ├── Services/                  Prompt système, mémoire, recherche web, documents, réels,
 │   │                              pièces jointes, export, saisie rapide, dictée
 │   ├── Store/                     État de l’app : génération, outils, mémoire, modèles
 │   ├── Markdown/                  Découpage et affichage du Markdown

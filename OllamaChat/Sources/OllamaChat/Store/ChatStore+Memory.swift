@@ -200,12 +200,15 @@ extension ChatStore {
               let conversation = conversation(conversationID),
               !conversation.titleIsCustom, !conversation.titleGenerated,
               let question = conversation.messages.first(where: { $0.role == .user })?.content,
-              let answer = conversation.messages.first(where: { $0.role == .assistant && !$0.content.isEmpty })?.content,
+              let reply = conversation.messages.first(where: { $0.role == .assistant && !$0.content.isEmpty }),
               let client = try? makeClient()
         else { return }
+        // Le modèle qui a répondu est déjà chargé ; celui de la conversation a pu changer entre-temps.
+        let model = reply.model ?? answeringModel(for: conversation)
+        guard leakProblem(for: conversation, model: model) == nil else { return }
         if let index = index(of: conversationID) { conversations[index].titleGenerated = true }
 
-        let answerText = ThinkingParser.split(answer).answer
+        let answerText = ReelCitations.clean(ThinkingParser.split(reply.content).answer, known: [])
         let prompt = """
         Donne un titre très court (2 à 6 mots) qui résume le sujet de cette conversation, dans la langue \
         de l’utilisateur, comme « Recette des crêpes » ou « Installer Ollama sur Mac ». \
@@ -215,17 +218,17 @@ extension ChatStore {
         Assistant : \(answerText.prefix(1000))
         """
         do {
-            let reply = try await client.complete(
-                model: conversation.model,
+            let proposal = try await client.complete(
+                model: model,
                 messages: [.init(role: Role.user.rawValue, content: prompt)],
                 options: OllamaClient.Options(
                     temperature: 0.3,
                     numCtx: contextLength,
-                    numPredict: info(for: conversation.model).usesThinkingLevels ? 800 : 40
+                    numPredict: info(for: model).usesThinkingLevels ? 800 : 40
                 ),
-                think: thinkParameter(for: conversation.model, setting: .off)
+                think: thinkParameter(for: model, setting: .off)
             )
-            guard let title = TitleCleaner.clean(reply),
+            guard let title = TitleCleaner.clean(proposal),
                   let index = index(of: conversationID),
                   !conversations[index].titleIsCustom
             else { return }

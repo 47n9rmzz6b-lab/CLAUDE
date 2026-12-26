@@ -29,6 +29,10 @@ extension ChatStore {
         var history = history
         var preface: [String] = []
 
+        if request.usesReels, !request.question.isEmpty {
+            preface.append(try await reelContext(for: request, conversationID: conversationID, messageID: messageID))
+        }
+
         if !request.documents.isEmpty, !request.question.isEmpty {
             // Un document joint à l’instant peut être encore en cours de lecture : on l’attend.
             var documents = request.documents

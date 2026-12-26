@@ -84,7 +84,15 @@ extension ChatStore {
         }
     }
 
+    /// Télécharge plusieurs modèles, l’un après l’autre.
+    func pullModels(_ names: [String]) {
+        guard let first = names.first, pull?.isActive != true else { return }
+        pullQueue = Array(names.dropFirst())
+        pullModel(first)
+    }
+
     func cancelPull() {
+        pullQueue = []
         pullTask?.cancel()
         pullTask = nil
         pull = nil
@@ -111,11 +119,14 @@ extension ChatStore {
             pull?.isFinished = true
             pull?.status = "Le modèle est installé et prêt à l’emploi."
             await refreshModels()
+            refreshReels()
         } catch {
             guard !Task.isCancelled else { return }
+            pullQueue = []
             pull?.error = describe(error)
         }
         pullTask = nil
+        if !pullQueue.isEmpty { pullModel(pullQueue.removeFirst()) }
     }
 
     func deleteModel(_ name: String) async {
