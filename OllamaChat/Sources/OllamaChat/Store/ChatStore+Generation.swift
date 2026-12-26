@@ -72,29 +72,27 @@ extension ChatStore {
 
     // MARK: - Contexte
 
-    /// Taille de contexte envoyée à Ollama pour une conversation (`nil` : valeur par défaut d’Ollama).
-    func contextLength(model: String, webSearch: Bool, hasDocuments: Bool) -> Int? {
+    /// Taille de contexte d’une conversation, ou de l’écran « Nouvelle conversation » (`nil` : valeur
+    /// par défaut d’Ollama). C’est celle des réglages ; avec des documents ou la recherche web, elle
+    /// s’agrandit seulement si l’ensemble n’y tient pas, car un grand contexte prend beaucoup de mémoire.
+    /// `promptTokens` évite de refaire l’estimation quand l’appelant l’a déjà.
+    func contextLength(for conversation: Conversation?, promptTokens: Int? = nil) -> Int? {
         let setting = UserDefaults.standard.integer(forKey: SettingsKey.contextLength)
         guard setting > 0 else { return nil }
-        var length = setting
-        if webSearch || hasDocuments {
-            length = max(length, AppDefaults.contextLengthWithTools)
-        }
-        if let maximum = info(for: model).maxContextLength, maximum > 0 {
-            length = min(length, maximum)
-        }
-        return length
-    }
-
-    /// Taille de contexte d’une conversation (ou de l’écran « Nouvelle conversation »). Toutes ses
-    /// requêtes (réponses, titre, mémoire) utilisent la même : sinon Ollama recharge le modèle.
-    func contextLength(for conversation: Conversation?) -> Int? {
+        let model = conversation?.model ?? draftModel
+        let maximum = info(for: model).maxContextLength
+        let webSearch = conversation?.webSearch ?? draftWebSearch
         let documents = conversation?.documents ?? draftDocuments
-        return contextLength(
-            model: conversation?.model ?? draftModel,
-            webSearch: conversation?.webSearch ?? draftWebSearch,
-            hasDocuments: documents.contains { $0.status != .failed }
-        )
+        guard webSearch || documents.contains(where: { $0.status != .failed }) else {
+            return ContextPlanner.length(setting: setting, modelMaximum: maximum)
+        }
+        var needed = promptTokens ?? estimatedPromptTokens(for: conversation)
+        needed += ContextPlanner.replyReserve
+        if info(for: model).supportsThinking, (conversation?.thinking ?? draftThinking) != .off {
+            needed += ContextPlanner.thinkingReserve
+        }
+        if webSearch { needed += WebSearchService.tokenReserve(for: webSearchMode(for: model)) }
+        return ContextPlanner.length(setting: setting, needed: needed, modelMaximum: maximum)
     }
 
     /// Nombre de jetons estimé de ce qui sera envoyé au modèle (hors réponse à venir).
@@ -149,8 +147,8 @@ extension ChatStore {
         pauseMemoryExtraction()
         generatingID = conversationID
         generationTask = Task { [weak self] in
-            await self?.streamReply(client: client, request: request, conversationID: conversationID, messageID: messageID)
-            await self?.didFinishReply(in: conversationID, messageID: messageID)
+            let contextLength = await self?.streamReply(client: client, request: request, conversationID: conversationID, messageID: messageID)
+            await self?.didFinishReply(in: conversationID, contextLength: contextLength)
         }
     }
 
@@ -247,16 +245,23 @@ extension ChatStore {
     }
 
     /// Diffuse la réponse du modèle dans le message `messageID`. Gère la réflexion, les outils
-    /// de recherche web (plusieurs allers-retours) et les extraits de documents.
-    func streamReply(client: OllamaClient, request: ReplyRequest, conversationID: UUID, messageID: UUID) async {
+    /// de recherche web (plusieurs allers-retours) et les extraits de documents. Renvoie la taille
+    /// de contexte utilisée : le titre reprend la même, sinon Ollama rechargerait le modèle.
+    func streamReply(client: OllamaClient, request: ReplyRequest, conversationID: UUID, messageID: UUID) async -> Int? {
         var history = request.history
+        var options = request.options
         do {
             history = try await prepareContext(history: history, request: request, conversationID: conversationID, messageID: messageID)
+            if request.documents.contains(where: { $0.status == .indexing }), let conversation = conversation(conversationID) {
+                // La taille des documents n’est connue que maintenant.
+                options?.numCtx = contextLength(for: conversation)
+            }
 
             let tools = request.webSearch == .tools ? WebSearchService.tools : nil
             var round = 0
             var thinkingStart: Date?
             var thinkingMeasured = false
+            var modelIsLoaded = false
 
             while true {
                 round += 1
@@ -268,10 +273,15 @@ extension ChatStore {
                 for try await chunk in client.chat(
                     model: request.model,
                     messages: history,
-                    options: request.options,
+                    options: options,
                     think: request.think,
                     tools: offerTools ? tools : nil
                 ) {
+                    if !modelIsLoaded {
+                        // Premier fragment : le modèle vient d’être chargé, on affiche la mémoire qu’il occupe.
+                        modelIsLoaded = true
+                        Task { await refreshRunningModels() }
+                    }
                     let thinking = chunk.message?.thinking ?? ""
                     let content = chunk.message?.content ?? ""
                     if !thinking.isEmpty, thinkingStart == nil { thinkingStart = Date() }
@@ -327,16 +337,17 @@ extension ChatStore {
         updateMessage(messageID, in: conversationID) { message in
             for index in message.steps.indices { message.steps[index].isRunning = false }
         }
+        return options?.numCtx
     }
 
     /// Fin d’une réponse : enregistrement, titre automatique, mémoire.
-    func didFinishReply(in conversationID: UUID, messageID: UUID) async {
+    func didFinishReply(in conversationID: UUID, contextLength: Int?) async {
         if let index = index(of: conversationID) {
             conversations[index].updatedAt = Date()
         }
         generatingID = nil
         generationTask = nil
         save()
-        await afterReply(in: conversationID, messageID: messageID)
+        await afterReply(in: conversationID, contextLength: contextLength)
     }
 }

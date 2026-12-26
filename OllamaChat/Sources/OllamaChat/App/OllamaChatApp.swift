@@ -65,6 +65,10 @@ struct OllamaChatApp: App {
                 Divider()
                 Button("Gérer les modèles…") { store.showModelManager = true }
                     .keyboardShortcut("m", modifiers: [.command, .shift])
+                Button("Libérer la mémoire des modèles") {
+                    Task { await store.unloadAllModels() }
+                }
+                .disabled(store.runningModels.isEmpty || store.isGenerating)
                 Button("Actualiser la liste des modèles") {
                     Task { await store.refreshModels() }
                 }

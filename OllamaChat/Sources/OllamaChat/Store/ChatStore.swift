@@ -19,6 +19,8 @@ final class ChatStore {
         var status: String
         var completed: Int64 = 0
         var total: Int64 = 0
+        /// Taille du plus gros fichier téléchargé : les poids du modèle.
+        var weights: Int64 = 0
         var error: String?
         var isFinished = false
 
@@ -36,6 +38,8 @@ final class ChatStore {
     var models: [OllamaModel] = []
     /// Capacités des modèles installés (réflexion, outils, vision, indexation).
     var modelInfo: [String: ModelInfo] = [:]
+    /// Modèles qu’Ollama garde chargés en mémoire, du plus gros au plus petit.
+    var runningModels: [RunningModel] = []
     var connection: Connection = .unknown
     var generatingID: Conversation.ID?
     var showModelManager = false
@@ -56,7 +60,7 @@ final class ChatStore {
     /// Message de l’utilisateur en cours de modification.
     var editingMessageID: UUID?
 
-    let memory = MemoryStore()
+    let memory: MemoryStore
     let dictation = DictationController()
 
     /// La sélection vient de changer au clavier dans la barre latérale (flèches) : la zone de saisie
@@ -74,8 +78,9 @@ final class ChatStore {
     @ObservationIgnored var webSearchConfiguredCache: (date: Date, value: Bool)?
     let storeURL: URL
 
-    init() {
-        let directory = AppPaths.support
+    /// `directory` : dossier des données (les tests en utilisent un autre que celui de l’app).
+    init(directory: URL = AppPaths.support) {
+        memory = MemoryStore(url: directory.appending(path: "memories.json", directoryHint: .notDirectory))
         storeURL = directory.appending(path: "conversations.json", directoryHint: .notDirectory)
         conversations = Self.load(from: storeURL)
 
@@ -215,7 +220,9 @@ final class ChatStore {
     }
 
     func makeClient() throws -> OllamaClient {
-        try OllamaClient(address: serverAddress)
+        var client = try OllamaClient(address: serverAddress)
+        client.keepAlive = KeepAliveSetting.current.parameter
+        return client
     }
 
     // MARK: - Persistance

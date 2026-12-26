@@ -249,11 +249,9 @@ struct ContextGauge: View {
 
     @State private var showDetails = false
 
-    static let sizes = [4096, 8192, 16384, 32768, 65536, 131072]
-
     var body: some View {
         let used = store.estimatedPromptTokens(for: store.selectedConversation, draft: draft)
-        let limit = store.contextLength(for: store.selectedConversation)
+        let limit = store.contextLength(for: store.selectedConversation, promptTokens: used)
         let fraction = limit.map { min(1, Double(used) / Double(max($0, 1))) }
         Button {
             showDetails.toggle()
@@ -299,12 +297,17 @@ struct ContextGauge: View {
                 .fixedSize(horizontal: false, vertical: true)
             Picker("Taille du contexte", selection: $contextSetting) {
                 Text("Valeur d’Ollama").tag(0)
-                ForEach(Self.sizes, id: \.self) { size in
+                ForEach(ContextPlanner.sizes, id: \.self) { size in
                     Text("\(size.formatted()) jetons").tag(size)
                 }
             }
-            if store.currentWebSearch || !store.currentDocuments.isEmpty {
-                Text("Recherche web ou documents : au moins \(AppDefaults.contextLengthWithTools.formatted()) jetons sont utilisés.")
+            if let needed = store.estimatedMemory(for: store.currentModel, contextLength: limit), limit != nil {
+                Text(verbatim: "Avec \(store.currentModel) : environ \(MacMemory.text(needed)) de mémoire (RAM).")
+                    .font(.caption)
+                    .foregroundStyle(store.ollamaRunsOnThisMac && MacMemory.isTooLarge(needed) ? Color.orange : Color.secondary)
+            }
+            if let limit, contextSetting > 0, limit > contextSetting {
+                Text("Agrandi à \(limit.formatted()) jetons pour la recherche web ou les documents.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -392,6 +395,7 @@ struct ModelPicker: View {
         if info.supportsThinking { tags.append("réflexion") }
         if info.supportsVision { tags.append("images") }
         if info.supportsTools { tags.append("outils") }
+        if store.isTooLarge(model) { tags.append("trop gros pour ce Mac") }
         return tags.isEmpty ? model : "\(model)  —  \(tags.joined(separator: ", "))"
     }
 }

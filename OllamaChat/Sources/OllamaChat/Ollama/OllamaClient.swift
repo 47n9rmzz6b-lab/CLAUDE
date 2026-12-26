@@ -58,6 +58,10 @@ struct ModelInfo: Equatable {
     var maxContextLength: Int?
     var family: String?
     var name: String
+    /// Mémoire prise par chaque jeton de contexte, d’après l’architecture du modèle.
+    var contextBytesPerToken: Int?
+    /// Fenêtre glissante (gemma3, gpt-oss…) : une partie des couches ne garde que ces derniers jetons.
+    var slidingWindow: Int?
 
     var supportsThinking: Bool { capabilities.contains("thinking") }
     var supportsTools: Bool { capabilities.contains("tools") }
@@ -66,6 +70,38 @@ struct ModelInfo: Equatable {
     /// gpt-oss ne désactive pas sa réflexion mais accepte trois niveaux.
     var usesThinkingLevels: Bool {
         name.lowercased().hasPrefix("gpt-oss") || (family?.lowercased().contains("gptoss") ?? false)
+    }
+
+    /// Mémoire nécessaire (estimation) : les poids du modèle, plus son contexte. Sans détail sur
+    /// l’architecture ou le contexte, on compte un cinquième de plus que les poids.
+    func memoryNeeded(weights: Int64, contextLength: Int?) -> Int64 {
+        guard let contextBytesPerToken, let contextLength else { return weights + weights / 5 }
+        var tokens = contextLength
+        if let slidingWindow, slidingWindow > 0, slidingWindow < contextLength {
+            // Environ une couche sur deux garde tout le contexte.
+            tokens = (contextLength + slidingWindow) / 2
+        }
+        return weights + Int64(contextBytesPerToken) * Int64(tokens)
+    }
+
+    /// Lit dans `/api/show` ce qu’il faut pour estimer la mémoire et la taille de contexte.
+    mutating func readArchitecture(_ details: [String: JSONValue]?) {
+        guard let details else { return }
+        // Le préfixe exact est nécessaire : un modèle de vision décrit aussi son encodeur d’images
+        // (« gemma3.vision.block_count »).
+        let prefix = details["general.architecture"]?.stringValue ?? ""
+        func value(_ key: String) -> Int? { details["\(prefix).\(key)"]?.intValue }
+
+        maxContextLength = value("context_length")
+            ?? details.first { $0.key.hasSuffix(".context_length") }?.value.intValue
+        slidingWindow = value("attention.sliding_window")
+        guard let layers = value("block_count"), let heads = value("attention.head_count"), heads > 0 else { return }
+        let headSize = value("embedding_length").map { $0 / heads }
+        guard let keySize = value("attention.key_length") ?? headSize,
+              let valueSize = value("attention.value_length") ?? headSize else { return }
+        // Une clé et une valeur par couche et par tête, sur 16 bits (réglage par défaut d’Ollama).
+        let bytes = layers * (value("attention.head_count_kv") ?? heads) * (keySize + valueSize) * 2
+        contextBytesPerToken = bytes > 0 ? bytes : nil
     }
 
     /// Capacités devinées à partir du nom, quand Ollama ne les indique pas.
@@ -245,6 +281,26 @@ struct OllamaClient {
     private struct EmbedRequest: Encodable {
         let model: String
         let input: [String]
+        let keepAlive: String?
+
+        enum CodingKeys: String, CodingKey {
+            case model, input
+            case keepAlive = "keep_alive"
+        }
+    }
+
+    private struct UnloadRequest: Encodable {
+        let model: String
+        let keepAlive = 0
+
+        enum CodingKeys: String, CodingKey {
+            case model
+            case keepAlive = "keep_alive"
+        }
+    }
+
+    private struct RunningResponse: Decodable {
+        let models: [RunningModel]
     }
 
     private struct EmbedResponse: Decodable {
@@ -260,6 +316,8 @@ struct OllamaClient {
     }
 
     let baseURL: URL
+    /// Durée pendant laquelle Ollama garde le modèle en mémoire après une réponse (`nil` : son réglage).
+    var keepAlive: String?
 
     init(address: String) throws {
         var text = address.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -282,17 +340,25 @@ struct OllamaClient {
         let body = try JSONEncoder().encode(ModelRequest(model: name, stream: nil))
         let data = try await perform(request("api/show", method: "POST", body: body, timeout: 10))
         let response = try JSONDecoder().decode(ShowResponse.self, from: data)
-        guard let capabilities = response.capabilities, !capabilities.isEmpty else {
-            var guess = ModelInfo.guessed(for: name)
-            guess.maxContextLength = Self.contextLength(in: response.modelInfo)
-            return guess
+        var info = ModelInfo.guessed(for: name)
+        if let capabilities = response.capabilities, !capabilities.isEmpty {
+            info.capabilities = Set(capabilities)
+            info.family = response.details?.family
         }
-        return ModelInfo(
-            capabilities: Set(capabilities),
-            maxContextLength: Self.contextLength(in: response.modelInfo),
-            family: response.details?.family,
-            name: name
-        )
+        info.readArchitecture(response.modelInfo)
+        return info
+    }
+
+    /// Modèles chargés en mémoire en ce moment.
+    func runningModels() async throws -> [RunningModel] {
+        let data = try await perform(request("api/ps", timeout: 5))
+        return try JSONDecoder().decode(RunningResponse.self, from: data).models
+    }
+
+    /// Décharge un modèle tout de suite, comme `ollama stop`.
+    func unload(_ name: String) async throws {
+        let body = try JSONEncoder().encode(UnloadRequest(model: name))
+        _ = try await perform(request("api/generate", method: "POST", body: body, timeout: 15))
     }
 
     func deleteModel(_ name: String) async throws {
@@ -309,7 +375,7 @@ struct OllamaClient {
     ) -> AsyncThrowingStream<ChatChunk, Error> {
         stream("api/chat", body: ChatRequest(
             model: model, messages: messages, stream: true, options: options,
-            think: think, tools: tools, format: nil, keepAlive: nil
+            think: think, tools: tools, format: nil, keepAlive: keepAlive
         ))
     }
 
@@ -325,7 +391,7 @@ struct OllamaClient {
     ) async throws -> String {
         let body = try JSONEncoder().encode(ChatRequest(
             model: model, messages: messages, stream: false, options: options,
-            think: think, tools: nil, format: format, keepAlive: nil
+            think: think, tools: nil, format: format, keepAlive: keepAlive
         ))
         let data = try await perform(request("api/chat", method: "POST", body: body, timeout: timeout))
         let response = try JSONDecoder().decode(ChatResponse.self, from: data)
@@ -334,19 +400,17 @@ struct OllamaClient {
     }
 
     /// Vecteurs (embeddings) des textes, pour retrouver les passages pertinents d’un document.
+    /// Ce petit modèle se recharge vite : il ne reste qu’une minute en mémoire à côté du modèle principal,
+    /// sauf si l’utilisateur a demandé de tout garder.
     func embed(model: String, inputs: [String]) async throws -> [[Float]] {
-        let body = try JSONEncoder().encode(EmbedRequest(model: model, input: inputs))
+        let duration = keepAlive == KeepAliveSetting.always.parameter ? keepAlive : KeepAliveSetting.oneMinute.parameter
+        let body = try JSONEncoder().encode(EmbedRequest(model: model, input: inputs, keepAlive: duration))
         let data = try await perform(request("api/embed", method: "POST", body: body, timeout: 300))
         return try JSONDecoder().decode(EmbedResponse.self, from: data).embeddings.map { $0.map(Float.init) }
     }
 
     func pull(model: String) -> AsyncThrowingStream<PullProgress, Error> {
         stream("api/pull", body: ModelRequest(model: model, stream: true))
-    }
-
-    private static func contextLength(in modelInfo: [String: JSONValue]?) -> Int? {
-        guard let modelInfo else { return nil }
-        return modelInfo.first { $0.key.hasSuffix(".context_length") }?.value.intValue
     }
 
     // MARK: - Transport

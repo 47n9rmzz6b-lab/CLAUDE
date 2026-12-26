@@ -31,6 +31,9 @@ enum SettingsKey {
     // Documents.
     static let embeddingModel = "embeddingModel"
 
+    // Mémoire vive (RAM).
+    static let keepAlive = "keepAlive"
+
     // Divers.
     static let autoTitles = "autoTitles"
     static let quickEntryShortcut = "quickEntryShortcut"
@@ -43,8 +46,6 @@ enum AppDefaults {
     /// Taille de contexte envoyée à Ollama : assez grande pour de vraies conversations,
     /// sans trop charger la mémoire.
     static let contextLength = 8192
-    /// Minimum quand la recherche web ou des documents sont utilisés.
-    static let contextLengthWithTools = 16384
     static let ollamaWebSearchURL = "https://ollama.com"
 
     static func register() {
@@ -61,6 +62,7 @@ enum AppDefaults {
             SettingsKey.webSearchProvider: WebSearchProvider.ollama.rawValue,
             SettingsKey.ollamaWebSearchURL: ollamaWebSearchURL,
             SettingsKey.autoTitles: true,
+            SettingsKey.keepAlive: KeepAliveSetting.ollama.rawValue,
             SettingsKey.quickEntryShortcut: QuickEntryShortcut.optionSpace.rawValue,
             SettingsKey.dictationLocale: "fr-FR",
         ])

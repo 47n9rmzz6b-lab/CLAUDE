@@ -149,6 +149,58 @@ struct SidebarView: View {
     }
 }
 
+/// Mémoire occupée par les modèles chargés, avec un bouton pour la rendre au Mac.
+private struct RunningModelsRow: View {
+    @Environment(ChatStore.self) private var store
+
+    var body: some View {
+        let running = store.runningModels
+        if let first = running.first {
+            let total = running.reduce(0) { $0 + $1.size }
+            let isTooLarge = store.ollamaRunsOnThisMac && MacMemory.isTooLarge(total)
+            HStack(spacing: 8) {
+                Image(systemName: "memorychip")
+                    .font(.system(size: 11))
+                    .foregroundStyle(isTooLarge ? Color.orange : Color.secondary)
+                    .frame(width: 8)
+                Text(running.count == 1 ? first.name : "\(running.count) modèles")
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Text(MacMemory.text(total))
+                    .monospacedDigit()
+                    .foregroundStyle(isTooLarge ? Color.orange : Color.primary)
+                    .lineLimit(1)
+                    .layoutPriority(1)
+                Spacer(minLength: 4)
+                Button("Libérer") {
+                    Task { await store.unloadAllModels() }
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(Theme.accent)
+                .disabled(store.isGenerating)
+                .help("Rendre cette mémoire au Mac. Le modèle se rechargera à la prochaine question.")
+                .layoutPriority(1)
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 14)
+            .padding(.top, 9)
+            .help(details(running, isTooLarge: isTooLarge))
+        }
+    }
+
+    private func details(_ running: [RunningModel], isTooLarge: Bool) -> String {
+        var lines = running.map { model in
+            ["\(model.name) : \(MacMemory.text(model.size)) en mémoire", model.expiryText()]
+                .compactMap { $0 }.joined(separator: ", ")
+        }
+        if isTooLarge {
+            lines.append("C’est plus des deux tiers de la mémoire de ce Mac (\(MacMemory.installedText)) : un modèle plus petit serait plus rapide.")
+        }
+        return lines.joined(separator: "\n")
+    }
+}
+
 private struct SidebarFooter: View {
     @Environment(ChatStore.self) private var store
 
@@ -167,6 +219,7 @@ private struct SidebarFooter: View {
                 .padding(.horizontal, 14)
                 .padding(.top, 8)
             }
+            RunningModelsRow()
             HStack(spacing: 8) {
                 Circle()
                     .fill(statusColor)

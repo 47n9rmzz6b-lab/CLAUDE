@@ -75,8 +75,19 @@ struct ModelManagerView: View {
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                     }
+                                    memoryLines(for: model)
                                 }
                                 Spacer()
+                                if let running = store.runningModel(model.name) {
+                                    Button {
+                                        Task { await store.unloadModels([running.name]) }
+                                    } label: {
+                                        Image(systemName: "eject")
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .disabled(store.isGenerating)
+                                    .help("Libérer la mémoire occupée par ce modèle")
+                                }
                                 Button(role: .destructive) {
                                     modelToDelete = model.name
                                     isConfirmingDelete = true
@@ -120,6 +131,25 @@ struct ModelManagerView: View {
             Button("Annuler", role: .cancel) {}
         } message: {
             Text("Le modèle sera effacé du disque. Vous pourrez le télécharger à nouveau plus tard.")
+        }
+    }
+
+    /// Mémoire occupée si le modèle est chargé, et avertissement s’il est trop gros pour ce Mac.
+    @ViewBuilder
+    private func memoryLines(for model: OllamaModel) -> some View {
+        if let running = store.runningModel(model.name) {
+            let parts = ["Chargé : \(MacMemory.text(running.size)) de mémoire", running.expiryText()].compactMap { $0 }
+            Label(parts.joined(separator: " · "), systemImage: "memorychip")
+                .font(.caption)
+                .foregroundStyle(Theme.accent)
+        }
+        if store.isTooLarge(model.name), let needed = store.estimatedMemory(for: model.name) {
+            Label(
+                "Environ \(MacMemory.text(needed)) de mémoire nécessaires : trop pour ce Mac (\(MacMemory.installedText)).",
+                systemImage: "exclamationmark.triangle"
+            )
+            .font(.caption)
+            .foregroundStyle(.orange)
         }
     }
 
@@ -178,6 +208,15 @@ private struct PullStatusView: View {
                 Text(pull.status)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+            if store.pullIsTooLarge, pull.error == nil {
+                Label(
+                    "Ce modèle pèse \(MacMemory.text(pull.weights)) : c’est trop pour la mémoire de ce Mac (\(MacMemory.installedText)). Il risque d’être très lent et de ralentir vos autres apps.",
+                    systemImage: "exclamationmark.triangle"
+                )
+                .font(.caption)
+                .foregroundStyle(.orange)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .padding(10)

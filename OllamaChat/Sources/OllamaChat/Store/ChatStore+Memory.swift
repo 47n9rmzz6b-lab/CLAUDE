@@ -27,8 +27,8 @@ extension ChatStore {
 
     /// Après chaque réponse : titre, puis souvenirs si la conversation s’est beaucoup allongée,
     /// et reprise des extractions interrompues par la réponse.
-    func afterReply(in conversationID: UUID, messageID: UUID) async {
-        await generateTitleIfNeeded(conversationID)
+    func afterReply(in conversationID: UUID, contextLength: Int?) async {
+        await generateTitleIfNeeded(conversationID, contextLength: contextLength)
         var ids: [UUID] = []
         if let conversation = conversation(conversationID),
            unprocessedUserMessages(in: conversation).count >= 4 {
@@ -37,7 +37,8 @@ extension ChatStore {
         scheduleMemoryExtraction(for: ids)
     }
 
-    /// Premier contact avec Ollama : on relit les conversations récentes pas encore examinées.
+    /// Premier contact avec Ollama : les conversations récentes pas encore examinées seront relues,
+    /// dès qu’un modèle sera chargé.
     func onConnected() {
         guard !launchMemoryScanDone else { return }
         launchMemoryScanDone = true
@@ -85,7 +86,7 @@ extension ChatStore {
         while !Task.isCancelled, !isGenerating, let id = pendingMemoryConversations.first {
             pendingMemoryConversations.removeFirst()
             if !(await extractMemories(from: id)) {
-                // Interrompue : elle sera refaite plus tard.
+                // Interrompue, ou aucun modèle chargé : elle sera refaite après la prochaine réponse.
                 if !pendingMemoryConversations.contains(id) { pendingMemoryConversations.insert(id, at: 0) }
                 return
             }
@@ -108,7 +109,18 @@ extension ChatStore {
     S’il n’y a rien à retenir, renvoie une liste vide. Réponds uniquement en JSON.
     """
 
-    /// Renvoie `false` si l’extraction a été interrompue par une réponse (elle sera refaite).
+    /// Modèle déjà chargé à qui demander les souvenirs, ou `nil` s’il n’y en a pas : on n’en charge
+    /// jamais un pour cela, il prendrait plusieurs Go de mémoire sans que l’utilisateur ait rien demandé.
+    /// De préférence un modèle qui gère les outils : il suit mieux ce genre de consigne qu’un petit modèle de vision.
+    private func loadedModelForMemories() async -> RunningModel? {
+        await refreshRunningModels()
+        let installed = Set(chatModels.map(\.name))
+        let loaded = runningModels.filter { installed.contains($0.name) }
+        return loaded.first { info(for: $0.name).supportsTools } ?? loaded.first
+    }
+
+    /// Renvoie `false` si l’extraction n’a pas pu se faire (interrompue par une réponse, ou aucun
+    /// modèle chargé) : elle sera refaite.
     @discardableResult
     func extractMemories(from conversationID: UUID) async -> Bool {
         guard memoryEnabled, memoryAutoExtract, let conversation = conversation(conversationID) else { return true }
@@ -118,12 +130,8 @@ extension ChatStore {
             markMemoryProcessed(conversationID, count: processedCount)
             return true
         }
-        // Un modèle déjà chargé (un autre pourrait l’évincer de la mémoire), de préférence parmi ceux
-        // qui gèrent les outils : ils suivent mieux ce genre de consigne que les petits modèles de vision.
-        let installed = Set(chatModels.map(\.name))
-        let candidates = [currentModel, conversation.model, draftModel].filter { installed.contains($0) }
-        let model = candidates.first { info(for: $0).supportsTools } ?? candidates.first ?? ""
-        guard !model.isEmpty, let client = try? makeClient() else { return true }
+        guard let running = await loadedModelForMemories(), let client = try? makeClient() else { return false }
+        let model = running.name
 
         var userText = messages.map { "« \($0.content) »" }.joined(separator: "\n")
         if userText.count > 6000 { userText = String(userText.suffix(6000)) }
@@ -142,11 +150,11 @@ extension ChatStore {
                     .init(role: Role.system.rawValue, content: Self.memoryInstructions),
                     .init(role: Role.user.rawValue, content: prompt),
                 ],
-                // Même taille de contexte que la conversation en cours, sinon Ollama recharge le modèle ;
+                // Le contexte avec lequel le modèle est chargé, sinon Ollama le recharge ;
                 // gpt-oss réfléchit toujours un peu : il lui faut plus de place pour répondre.
                 options: OllamaClient.Options(
                     temperature: 0,
-                    numCtx: model == currentModel ? contextLength(for: selectedConversation) : contextLength(for: conversation),
+                    numCtx: running.contextLength ?? contextLength(for: selectedConversation),
                     numPredict: info(for: model).usesThinkingLevels ? 1500 : 300
                 ),
                 think: thinkParameter(for: model, setting: .off),
@@ -186,7 +194,8 @@ extension ChatStore {
 
     // MARK: - Titres
 
-    func generateTitleIfNeeded(_ conversationID: UUID) async {
+    /// `contextLength` : taille utilisée pour la réponse, reprise pour ne pas recharger le modèle.
+    func generateTitleIfNeeded(_ conversationID: UUID, contextLength: Int?) async {
         guard UserDefaults.standard.bool(forKey: SettingsKey.autoTitles),
               let conversation = conversation(conversationID),
               !conversation.titleIsCustom, !conversation.titleGenerated,
@@ -211,7 +220,7 @@ extension ChatStore {
                 messages: [.init(role: Role.user.rawValue, content: prompt)],
                 options: OllamaClient.Options(
                     temperature: 0.3,
-                    numCtx: contextLength(for: conversation),
+                    numCtx: contextLength,
                     numPredict: info(for: conversation.model).usesThinkingLevels ? 800 : 40
                 ),
                 think: thinkParameter(for: conversation.model, setting: .off)

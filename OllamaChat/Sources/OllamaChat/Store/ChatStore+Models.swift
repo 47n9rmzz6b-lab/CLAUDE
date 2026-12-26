@@ -39,11 +39,13 @@ extension ChatStore {
             if !chatNames.contains(draftModel), let first = chatNames.first {
                 draftModel = first
             }
+            await refreshRunningModels()
             onConnected()
         } catch {
             let message = describe(error)
             if connection != .unreachable(message) { connection = .unreachable(message) }
             if !models.isEmpty { models = [] }
+            if !runningModels.isEmpty { runningModels = [] }
         }
     }
 
@@ -101,6 +103,7 @@ extension ChatStore {
                 if let total = progress.total, total > 0 {
                     state.total = total
                     state.completed = progress.completed ?? 0
+                    state.weights = max(state.weights, total)
                 }
                 pull = state
             }

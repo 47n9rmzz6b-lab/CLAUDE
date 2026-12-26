@@ -39,6 +39,14 @@ Ollama Chat est une application Mac native pour discuter avec vos modèles [Olla
 - **Saisie rapide** : depuis n’importe quelle application, ⌥Espace ouvre un champ pour poser une question. Le raccourci se change dans les réglages.
 - **Dictée** : cliquez sur le micro et parlez. La reconnaissance se fait sur le Mac quand la langue le permet.
 
+**Mémoire vive (RAM)**
+
+- **Voir et libérer** : quand un modèle est chargé, le bas de la barre latérale indique la mémoire qu’il occupe. **Libérer** la rend aussitôt au Mac ; le modèle se recharge à la question suivante.
+- **Durée réglable** : dans Réglages › Génération, choisissez combien de temps un modèle reste chargé après une réponse.
+- **Contexte au plus juste** : avec des documents ou la recherche web, l’application n’agrandit le contexte que si c’est nécessaire.
+- **Avertissement** : l’application signale les modèles trop gros pour la mémoire de votre Mac, y compris pendant leur téléchargement.
+- Aucun modèle n’est chargé sans raison : la recherche de souvenirs attend qu’un modèle soit déjà en mémoire.
+
 **Et aussi**
 
 - **Gestion des modèles** : téléchargements (avec leur progression) et suppressions, sans taper `ollama pull` ni `ollama rm`.
@@ -124,9 +132,10 @@ L’application ne pilote pas le Terminal. Elle parle directement au serveur Oll
 - `/api/show`, pour savoir ce que sait faire chaque modèle et la taille de contexte qu’il accepte ;
 - `/api/embed`, pour indexer les documents ;
 - `/api/tags`, pour la liste des modèles ;
-- `/api/pull` et `/api/delete`, pour télécharger et supprimer des modèles.
+- `/api/pull` et `/api/delete`, pour télécharger et supprimer des modèles ;
+- `/api/ps`, pour savoir quels modèles sont chargés, et `/api/generate` avec `keep_alive: 0`, pour les décharger.
 
-Les réponses et le titre d’une conversation utilisent la même taille de contexte, et la recherche de souvenirs celle de la conversation affichée : Ollama n’a pas à recharger le modèle entre deux. Une réponse passe toujours avant la recherche de souvenirs, qui reprend ensuite.
+Le titre d’une conversation reprend la taille de contexte de la réponse, et la recherche de souvenirs celle du modèle déjà chargé : Ollama n’a pas à recharger le modèle entre deux. Une réponse passe toujours avant la recherche de souvenirs, qui reprend ensuite.
 
 Vos données restent sur votre Mac, dans `~/Library/Application Support/OllamaChat/` :
 

@@ -111,6 +111,8 @@ private struct GeneralSettings: View {
 // MARK: - Génération
 
 private struct GenerationSettings: View {
+    @Environment(ChatStore.self) private var store
+    @AppStorage(SettingsKey.keepAlive) private var keepAlive = KeepAliveSetting.ollama.rawValue
     @AppStorage(SettingsKey.useCustomTemperature) private var useCustomTemperature = false
     @AppStorage(SettingsKey.temperature) private var temperature = AppDefaults.temperature
     @AppStorage(SettingsKey.contextLength) private var contextLength = AppDefaults.contextLength
@@ -120,14 +122,34 @@ private struct GenerationSettings: View {
             Section {
                 Picker("Taille du contexte", selection: $contextLength) {
                     Text("Valeur d’Ollama").tag(0)
-                    ForEach(ContextGauge.sizes, id: \.self) { length in
+                    ForEach(ContextPlanner.sizes, id: \.self) { length in
                         Text("\(length.formatted()) jetons").tag(length)
                     }
+                }
+                if contextLength > 0, let needed = store.estimatedMemory(for: store.currentModel, contextLength: contextLength) {
+                    LabeledContent("Mémoire (RAM) avec \(store.currentModel)", value: "environ \(MacMemory.text(needed))")
                 }
             } header: {
                 Text("Mémoire de travail")
             } footer: {
-                Text("Nombre de jetons que le modèle garde en tête (conversation, instructions, documents). Au-delà, Ollama oublie le début sans prévenir ; plus grand, il consomme davantage de mémoire. Avec la recherche web ou des documents, au moins 16 384 jetons sont utilisés.")
+                Text("Nombre de jetons que le modèle garde en tête (conversation, instructions, documents). Au-delà, Ollama oublie le début sans prévenir ; plus grand, il consomme davantage de mémoire. Avec la recherche web ou des documents, l’app l’agrandit d’elle-même si besoin, jusqu’à 16 384 jetons.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Picker("Garder le modèle chargé", selection: $keepAlive) {
+                    ForEach(KeepAliveSetting.allCases) { option in
+                        Text(option.label).tag(option.rawValue)
+                    }
+                }
+                if store.ollamaRunsOnThisMac {
+                    LabeledContent("Mémoire de ce Mac", value: MacMemory.installedText)
+                }
+            } header: {
+                Text("Mémoire vive (RAM)")
+            } footer: {
+                Text("Après une réponse, le modèle occupe encore plusieurs Go. Une durée courte les rend plus vite à vos autres apps ; la question suivante demande alors quelques secondes de chargement. Pour les libérer tout de suite, cliquez sur « Libérer » en bas de la barre latérale.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

@@ -59,6 +59,21 @@ struct WebSearchService {
     static let keychainAccount = "ollama-web-search-api-key"
     /// Nombre maximal d’allers-retours avec les outils avant d’exiger une réponse.
     static let maxRounds = 4
+    static let maxResults = 5
+    /// Longueur maximale transmise au modèle, en caractères : extrait d’un résultat, page lue.
+    static let resultLimit = 700
+    static let pageLimit = 8000
+
+    /// Place à garder dans le contexte pour les résultats de recherche, en jetons.
+    static func tokenReserve(for mode: WebSearchMode) -> Int {
+        switch mode {
+        case .none: return 0
+        // Les résultats de chaque aller-retour s’ajoutent ; une page lue est le cas le plus long.
+        case .tools: return maxRounds * TokenEstimator.tokens(forCharacterCount: pageLimit)
+        // 150 caractères de plus par résultat pour son titre et son adresse.
+        case .preSearch: return TokenEstimator.tokens(forCharacterCount: maxResults * (resultLimit + 150))
+        }
+    }
 
     /// Service configuré d’après les réglages.
     static func current() -> WebSearchService {
@@ -103,7 +118,7 @@ struct WebSearchService {
         ),
     ]
 
-    func search(_ query: String, maxResults: Int = 5) async throws -> [WebResult] {
+    func search(_ query: String, maxResults: Int = WebSearchService.maxResults) async throws -> [WebResult] {
         switch provider {
         case .ollama:
             guard let apiKey, !apiKey.isEmpty else { throw WebSearchError.missingAPIKey }
@@ -199,7 +214,7 @@ struct WebSearchService {
         guard !results.isEmpty else { return "Aucun résultat pour « \(query) »." }
         var text = "Résultats de la recherche « \(query) » :\n"
         for (tag, result) in results {
-            text += "\n[\(tag)] \(result.title)\n\(result.url)\n\(result.content.prefix(700))\n"
+            text += "\n[\(tag)] \(result.title)\n\(result.url)\n\(result.content.prefix(resultLimit))\n"
         }
         return text
     }

@@ -99,7 +99,7 @@ extension ChatStore {
                 let page = try await service.fetch(address)
                 let tag = registerWebSources([WebResult(title: page.title, url: address, content: "")], in: conversationID, messageID: messageID).first?.tag ?? "?"
                 finishStep(stepID, detail: host, count: nil, in: conversationID, messageID: messageID)
-                return "Contenu de la page [\(tag)] « \(page.title) » (\(address)) :\n\(page.content.prefix(8000))"
+                return "Contenu de la page [\(tag)] « \(page.title) » (\(address)) :\n\(page.content.prefix(WebSearchService.pageLimit))"
             } catch {
                 let text = describe(error)
                 finishStep(stepID, detail: host, error: text, in: conversationID, messageID: messageID)
