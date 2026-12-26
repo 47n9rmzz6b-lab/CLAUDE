@@ -54,7 +54,7 @@ write("Sources/Accelerate/vDSP.swift", """public enum vDSP {
 }
 """)
 for name in ["Models/ReelNote", "Models/Conversation", "Models/ResponseProfile", "Services/ReelLibrary",
-             "Services/MemoryStore", "Services/PromptBuilder"]:
+             "Services/MemoryStore", "Services/PromptBuilder", "Models/JSONValue"]:
     write(f"Sources/OllamaChat/{name.split('/')[1]}.swift", read(f"{SRC}/{name}.swift"))
 write("Sources/OllamaChat/Settings.swift", "import Foundation\n\n" + block(read(f"{SRC}/App/Settings.swift"), "enum SettingsKey") + """
 
@@ -73,11 +73,15 @@ write("Sources/OllamaChat/Extraits.swift", "\n\n".join([
     document[words:document.index("]", document.index("= [", words)) + 1] + "\n}",
     block(document, "struct KeywordSearch"),
     block(read(f"{SRC}/Ollama/OllamaClient.swift"), "enum OllamaError"),
+    block(read(f"{SRC}/Ollama/OllamaClient.swift"), "struct ModelInfo"),
     block(read(f"{SRC}/Store/ChatStore+Reels.swift"), "extension ChatMessage"),
 ]) + "\n")
 write("Sources/essai/main.swift", read(f"{HERE}/main.swift"))
 
 tests = read(f"{ROOT}/Tests/OllamaChatTests/ReelTests.swift")
 keywords = block(read(f"{ROOT}/Tests/OllamaChatTests/FeatureTests.swift"), "func testKeywordRankingFindsTheRightPassage")
+memory = read(f"{ROOT}/Tests/OllamaChatTests/ModelMemoryTests.swift")
+estimates = "\n\n    ".join(block(memory, "func " + name) for name in
+                             ["testMemoryEstimateFromTheArchitecture", "testHybridModelKeepsLessContext"])
 write("Tests/OllamaChatTests/ReelTests.swift", tests[:tests.index("    // MARK: - De la question à la réponse")]
-      + "}\n\nfinal class KeywordTests: XCTestCase {\n    " + keywords + "\n}\n")
+      + "}\n\nfinal class KeywordTests: XCTestCase {\n    " + keywords + "\n\n    " + estimates + "\n}\n")
