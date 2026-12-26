@@ -80,6 +80,7 @@ check("Premier clic : demande le dossier", "jamais modifiées" in facts.get("pan
 check("Dossier retenu : Téléchargements/Mes réels", os.path.realpath(facts.get("dossier", "")) == os.path.realpath(NOTES) or facts.get("dossier", "").endswith("Downloads/Mes réels"), facts.get("dossier"))
 missing = facts.get("manquants", "")
 check("Bandeau : les deux modèles à télécharger, avec leur taille", "bge-m3 (1,2 Go)" in missing and "qwen3.5:9b (6,6 Go)" in missing, missing)
+check("Bandeau : modèle trop gros pour ce Mac signalé avant le téléchargement", "trop gros pour la mémoire de ce Mac" in missing)
 check("Rien n'est envoyé tant qu'il manque un modèle", facts.get("manquants_envoi") == "0 index, 0 réponses", facts.get("manquants_envoi"))
 check("Bandeau : seulement bge-m3 ensuite", "bge-m3" in facts.get("manquant_bge", "") and "qwen" not in facts.get("manquant_bge", ""), facts.get("manquant_bge"))
 check("Téléchargement affiché dans le bandeau", "bge-m3" in facts.get("telechargement", ""), facts.get("telechargement"))
@@ -93,6 +94,7 @@ check("Notes identiques après l'indexation (contenu, dates, droits)", facts.get
 reply, asked = last("question_reponse"), (of("question", "réponse") or [{}])[-1]
 system = next((m["content"] for m in messages(asked) if m["role"] == "system"), "")
 check("Question : répond avec qwen3.5:9b", body(asked).get("model") == "qwen3.5:9b" and reply.get("modele") == "qwen3.5:9b", f"{body(asked).get('model')}")
+check("Question : sans réflexion, coupée dans ce mode", body(asked).get("think") is False and facts.get("question_reflexion") == "oui", f"think={body(asked).get('think')!r}, bouton : {facts.get('question_reflexion')}")
 check("Question : recherche avec bge-m3", any(body(r).get("model", "").startswith("bge-m3") for r in of("question", "index")), f"{[body(r).get('input') for r in of('question', 'index')]}")
 check("Question : consignes (français, citations, rien d'inventé)", "Réponds en français" in system and "[R1]" in system and "sans rien inventer" in system)
 check("Question : la bonne note est donnée au modèle", "farine de riz" in question("question"), question("question")[:160])
@@ -118,10 +120,14 @@ check("Sujet absent : réponse à relire", bool(absent.get("texte")), f"{absent.
 added = [body(r).get("input_count") for r in of("changement", "index")]
 check("Note ajoutée : trouvée à la question suivante", any("EXfuite99" in url for url in links(last("changement_reponse"))), f"{last('changement_reponse').get('texte', '')[:200]!r}")
 check("Note ajoutée : elle seule est relue par bge-m3", bool(added) and added[0] == 1, f"passages envoyés : {added}")
-check("Note retirée : elle n'est plus donnée au modèle", "Des tomates cerises" not in question("changement") and bool(question("changement")))
+check("Note retirée : son contenu n'est plus donné au modèle", "billes d'argile" not in question("changement") and bool(question("changement")), f"notes montrées : {[t for _, t, _ in last('retrait_reponse').get('sources', [])]}")
+
+refusal = last("refus_reponse")
+check("Refus faute de mémoire : expliqué en français", "Ce modèle demande 7,62" in (refusal.get("erreur") or "") and "Ce modèle demande" in facts.get("refus_ecran", ""), f"{refusal.get('erreur')!r}")
 
 off, cut = last("coupe_reponse"), (of("mode-coupe", "réponse") or [{}])[-1]
 check("Mode coupé : le modèle habituel répond", off.get("modele") == "qwen3:1.7b" and body(cut).get("model") == "qwen3:1.7b", f"{off.get('modele')}")
+check("Mode coupé : la réflexion habituelle revient", body(cut).get("think") is True, f"think={body(cut).get('think')!r}")
 check("Mode coupé : plus d'extraits, ni de repères [R…]", "Extraits des notes" not in json.dumps(messages(cut), ensure_ascii=False) and not re.search(r"\[R\d", json.dumps(messages(cut))))
 check("Mode coupé : la recherche web reste bloquée dans cette conversation", facts.get("coupe_mode") == "oui" and "réels" in facts.get("coupe_web", ""), facts.get("coupe_web"))
 
@@ -149,7 +155,7 @@ lan = subprocess.run(["ipconfig", "getifaddr", "en0"], capture_output=True, text
 outside = [t for t in remote if not re.search(r"(127\.0\.0\.1|\[::1\]|localhost):11435$", t) and not (lan and t.endswith(f"{lan}:11436"))]
 check("Réseau : l'app ne parle qu'à Ollama, sur ce Mac", bool(remote) and not outside, f"{remote}")
 
-errors = [(r["seq"], r["path"], r.get("status"), r["response"].get("error")) for r in requests if r.get("status", 200) >= 400 or r["response"].get("error")]
+errors = [(r["seq"], r["path"], r.get("status"), r["response"].get("error")) for r in requests if (r.get("status", 200) >= 400 or r["response"].get("error")) and not r.get("simulated")]
 check("Aucune erreur renvoyée par Ollama", not errors, f"{errors}")
 crashes = glob.glob(os.path.join(HOME, "Library/Logs/DiagnosticReports/*OllamaChat*"))
 check("Aucun plantage", not crashes, f"{crashes}")

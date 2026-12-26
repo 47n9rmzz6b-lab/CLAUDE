@@ -123,6 +123,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(payload)
                 return
+            if tracked and "REFUS-MEMOIRE" in str(((record.get("body") or {}).get("messages") or [{}])[-1].get("content", "")):
+                # Réponse exacte d'Ollama 0.40 pour le vrai qwen3.5:9b sur ce Mac de 7 Go.
+                payload = json.dumps({"error": "model requires 7.1 GiB but only 4.2 GiB are available (after 512.0 MiB overhead)"}).encode()
+                record["status"] = 500
+                record["simulated"] = "refus faute de mémoire"
+                self.send_response(500)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(payload)))
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.wfile.write(payload)
+                return
             connection = http.client.HTTPConnection(*UPSTREAM, timeout=900)
             threading.Thread(target=watch_client, daemon=True).start()
             headers = {k: v for k, v in self.headers.items() if k.lower() not in ("host", "content-length", "connection", "accept-encoding")}

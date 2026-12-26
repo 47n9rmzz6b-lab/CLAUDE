@@ -57,7 +57,8 @@ let questions: [Question] = [
 /// Ce que doit contenir la réponse : une expression régulière par fait.
 let facts: [Int: [String]] = [
     0: ["riz", "trente|30"], 1: ["chat|vache|enfant|cobra"], 3: ["Colis", "Naples"], 5: ["bicarbonate"],
-    6: ["caf[ée]|écran|heure"], 21: ["trente|30"],
+    6: ["caf[ée]|écran|heure"], 19: ["bicarbonate|sel|gazeuse"], 20: ["talon|pédale|genou|hanche"], 21: ["trente|30"],
+    22: ["silence|chiffre|fourchette|marché"],
 ]
 
 let session: URLSession = {
@@ -102,8 +103,15 @@ let previousAnswers = [
     "Quelle farine pour des crêpes sans gluten ?": "Deux cents grammes de farine de riz, avec un peu de fécule de maïs.",
 ]
 
+/// Rédaction à comparer, avec d'éventuels réglages du modèle.
+struct Version: Decodable {
+    var texte: String
+    var options: [String: Double]?
+    var essais: Int?
+}
+
 @MainActor
-func answer(_ question: Question, text: String, system: String, seed: Int?) async throws -> (reply: [String: Any], content: String) {
+func answer(_ question: Question, text: String, system: String, seed: Int?, extra: [String: Double] = [:]) async throws -> (reply: [String: Any], content: String) {
     var messages: [[String: Any]] = [["role": "system", "content": system]]
     for previous in question.texts.dropLast() {
         messages.append(["role": "user", "content": previous])
@@ -112,6 +120,7 @@ func answer(_ question: Question, text: String, system: String, seed: Int?) asyn
     messages.append(["role": "user", "content": text + "\n\nQuestion de l’utilisateur :\n" + question.texts.last!])
     var options: [String: Any] = ["num_ctx": 8192, "temperature": ReelLibrary.temperature]
     if let seed { options["seed"] = seed }
+    for (name, value) in extra { options[name] = value }
     let reply = try await call("/api/chat", ["model": "qwen3.5:9b", "messages": messages, "stream": false, "think": false, "options": options])
     return (reply, (reply["message"] as? [String: Any])?["content"] as? String ?? "")
 }
@@ -141,7 +150,7 @@ func run() async throws {
     let system = PromptBuilder.systemPrompt(context) ?? ""
     if arguments[2] == "consignes" {
         let numbers = arguments[3].split(separator: ",").compactMap { Int($0) }
-        let versions = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: URL(fileURLWithPath: arguments[4])))
+        let versions = try JSONDecoder().decode([String: Version].self, from: Data(contentsOf: URL(fileURLWithPath: arguments[4])))
         let date = system.components(separatedBy: "\n\n")[0]
         for number in numbers {
             let question = questions[number]
@@ -153,9 +162,9 @@ func run() async throws {
             let given = question.expected.filter { expected in hits.contains { identity($0) == expected } }
             print("\n######## \(number) | \(question.texts.joined(separator: " ⟶ ")) | attendu : \(given) | donné : \(hits.map(identity))")
             for (name, version) in versions.sorted(by: { $0.key < $1.key }) {
-                for seed in 1...Int(arguments[5])! {
+                for seed in 1...(version.essais ?? Int(arguments[5])!) {
                     let started = Date()
-                    let (reply, content) = try await answer(question, text: text, system: date + "\n\n" + version, seed: seed)
+                    let (reply, content) = try await answer(question, text: text, system: date + "\n\n" + version.texte, seed: seed, extra: version.options ?? [:])
                     var message = ChatMessage(role: .assistant, content: content)
                     message.steps = [ToolStep(kind: .reels, detail: "", resultCount: hits.count)]
                     message.sources = hits.map { Source(tag: $0.tag, title: $0.title, url: $0.link, detail: nil, score: $0.score) }

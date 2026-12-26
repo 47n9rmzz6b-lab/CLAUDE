@@ -86,7 +86,7 @@ defaults write $ID serverURL -string "http://localhost:11435"
 defaults write $ID webSearchProvider -string searxng
 defaults write $ID searxngURL -string "http://localhost:8765"
 defaults write $ID defaultModel -string "qwen3:1.7b"
-defaults write $ID lastThinking -string off
+defaults write $ID lastThinking -string on
 
 phase lancement "Lancement : rien n'est lu ni chargé"
 launch 15
@@ -104,7 +104,7 @@ ax dump > "$SMOKE/ax-panneau.txt"
 ax click "=Choisir" AXButton || enter
 sleep 3
 allow_prompts
-fact dossier "$(defaults read $ID reelsFolder 2>/dev/null)"
+fact dossier "$(defaults export $ID - | plutil -extract reelsFolder raw -o - -)"
 fact manquants "$(ax find "il faut encore télécharger" | head -1)"
 fact manquants_envoi "$(state embed) index, $(state chat) réponses"
 shot 03-modeles-manquants
@@ -112,7 +112,9 @@ shot 03-modeles-manquants
 phase telechargement "Téléchargement de bge-m3 depuis le bandeau, puis indexation"
 # qwen3.5:9b (6,6 Go) ne tient pas dans les 7 Go de ce Mac : un petit modèle prend son nom.
 ollama cp qwen3:1.7b qwen3.5:9b
-for i in $(seq 1 40); do ax find "il faut encore télécharger bge-m3" >/dev/null && break; sleep 1; done
+# L'app relit la liste des modèles toutes les 20 s. Sans attendre, elle téléchargerait le vrai modèle.
+for i in $(seq 1 90); do ax find "il faut encore télécharger bge-m3" | grep -qv "qwen3.5" && break; sleep 1; done
+if ax find "il faut encore télécharger" | grep -q "qwen3.5"; then echo "  L'APP NE VOIT PAS LE PETIT MODÈLE : arrêt"; shot 04-arret; exit 1; fi
 fact manquant_bge "$(ax find "il faut encore télécharger" | head -1)"
 ax click "=Télécharger" AXButton
 sleep 3
@@ -134,6 +136,7 @@ fact question_reponse "$(last_reply)"
 fact question_titre "$(ax find "Notes citées" AXStaticText | head -1)"
 fact question_lien "$(ax find "instagram.com/reel/EXcrepes01" | head -1)"
 fact question_charge "$(loaded)"
+fact question_reflexion "$(present "Réponse directe, sans réflexion préalable" AXButton)"
 AX_WINDOW=main ax dump > "$SMOKE/ax-reponse.txt"
 
 phase suite "Question de suite, comprise avec la précédente"
@@ -176,6 +179,13 @@ shot 10-note-ajoutee
 new_chat
 send "Comment faire pousser des tomates cerises en pot ?" 400
 fact retrait_reponse "$(last_reply)"
+
+phase refus "Ollama refuse le modèle, faute de mémoire (réponse rejouée par le relais)"
+new_chat
+send "REFUS-MEMOIRE Que faire à Lisbonne ?" 200
+fact refus_reponse "$(last_reply)"
+fact refus_ecran "$(ax find "Ce modèle demande" | head -1)"
+shot 10b-refus
 
 phase mode-coupe "Mode coupé dans une conversation qui a consulté des notes"
 new_chat

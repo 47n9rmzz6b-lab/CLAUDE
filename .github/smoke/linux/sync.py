@@ -73,6 +73,7 @@ write("Sources/OllamaChat/Extraits.swift", "\n\n".join([
     document[words:document.index("]", document.index("= [", words)) + 1] + "\n}",
     block(document, "struct KeywordSearch"),
     block(read(f"{SRC}/Ollama/OllamaClient.swift"), "enum OllamaError"),
+    block(read(f"{SRC}/Services/ModelMemory.swift"), "enum MacMemory"),
     block(read(f"{SRC}/Ollama/OllamaClient.swift"), "struct ModelInfo"),
     block(read(f"{SRC}/Store/ChatStore+Reels.swift"), "extension ChatMessage"),
 ]) + "\n")
