@@ -4,7 +4,7 @@ set -u
 ROOT="$GITHUB_WORKSPACE"
 TOOLS="$ROOT/.github/smoke"
 APP="$ROOT/OllamaChat/build/Ollama Chat.app"
-SMOKE="$ROOT/OllamaChat/.smoke"
+SMOKE=/tmp/smoke-out
 DATA="$HOME/Library/Application Support/OllamaChat"
 NOTES="$HOME/Downloads/Mes réels"
 ID=com.ollamachat.desktop
@@ -82,11 +82,13 @@ until [ -f /tmp/pull.done ]; do sleep 5; done
 ollama list
 df -h / | tail -1
 sysctl -n hw.memsize | awk '{printf "Mémoire du Mac : %.2f Gio\n", $1/1073741824}'
+fact memoire "$(sysctl -n hw.memsize)"
 defaults write $ID serverURL -string "http://localhost:11435"
 defaults write $ID webSearchProvider -string searxng
 defaults write $ID searxngURL -string "http://localhost:8765"
 defaults write $ID defaultModel -string "qwen3:1.7b"
 defaults write $ID lastThinking -string on
+if [ "$SCENARIO" = vrai ]; then source "$TOOLS/vrai.sh"; exit 0; fi
 
 phase lancement "Lancement : rien n'est lu ni chargé"
 launch 15

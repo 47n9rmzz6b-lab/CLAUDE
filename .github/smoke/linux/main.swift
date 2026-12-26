@@ -52,13 +52,15 @@ let questions: [Question] = [
     .init(texts: ["Que dit le docteur sur le sommeil ?"], expected: ["EXsomme12"]),
     .init(texts: ["Combien de protéines dans un œuf ?"], expected: []),
     .init(texts: ["Comment investir en bourse ?"], expected: []),
+    .init(texts: ["¿Qué puedo hacer en Lisboa?"], expected: ["EXlisbo14"]),
+    .init(texts: ["How do I negotiate my salary?"], expected: ["EXsalai32"]),
 ]
 
 /// Ce que doit contenir la réponse : une expression régulière par fait.
 let facts: [Int: [String]] = [
     0: ["riz", "trente|30"], 1: ["chat|vache|enfant|cobra"], 3: ["Colis", "Naples"], 5: ["bicarbonate"],
     6: ["caf[ée]|écran|heure"], 19: ["bicarbonate|sel|gazeuse"], 20: ["talon|pédale|genou|hanche"], 21: ["trente|30"],
-    22: ["silence|chiffre|fourchette|marché"],
+    22: ["silence|chiffre|fourchette|marché"], 35: ["Alfama|Bel[ée]m|tram"], 36: ["silence|chiffre|fourchette|marché"],
 ]
 
 let session: URLSession = {

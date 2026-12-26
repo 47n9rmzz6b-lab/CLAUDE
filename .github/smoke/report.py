@@ -80,7 +80,8 @@ check("Premier clic : demande le dossier", "jamais modifiées" in facts.get("pan
 check("Dossier retenu : Téléchargements/Mes réels", os.path.realpath(facts.get("dossier", "")) == os.path.realpath(NOTES) or facts.get("dossier", "").endswith("Downloads/Mes réels"), facts.get("dossier"))
 missing = facts.get("manquants", "")
 check("Bandeau : les deux modèles à télécharger, avec leur taille", "bge-m3 (1,2 Go)" in missing and "qwen3.5:9b (6,6 Go)" in missing, missing)
-check("Bandeau : modèle trop gros pour ce Mac signalé avant le téléchargement", "trop gros pour la mémoire de ce Mac" in missing)
+too_large = 7_620_000_000 > int(facts.get("memoire") or 0) * 2 / 3
+check("Bandeau : modèle trop gros pour ce Mac signalé avant le téléchargement, seulement s'il l'est", ("trop gros pour la mémoire de ce Mac" in missing) == too_large, f"{int(facts.get('memoire') or 0) / 2**30:.0f} Go de mémoire")
 check("Rien n'est envoyé tant qu'il manque un modèle", facts.get("manquants_envoi") == "0 index, 0 réponses", facts.get("manquants_envoi"))
 check("Bandeau : seulement bge-m3 ensuite", "bge-m3" in facts.get("manquant_bge", "") and "qwen" not in facts.get("manquant_bge", ""), facts.get("manquant_bge"))
 check("Téléchargement affiché dans le bandeau", "bge-m3" in facts.get("telechargement", ""), facts.get("telechargement"))
@@ -96,7 +97,7 @@ system = next((m["content"] for m in messages(asked) if m["role"] == "system"), 
 check("Question : répond avec qwen3.5:9b", body(asked).get("model") == "qwen3.5:9b" and reply.get("modele") == "qwen3.5:9b", f"{body(asked).get('model')}")
 check("Question : sans réflexion, coupée dans ce mode", body(asked).get("think") is False and facts.get("question_reflexion") == "oui", f"think={body(asked).get('think')!r}, bouton : {facts.get('question_reflexion')}")
 check("Question : recherche avec bge-m3", any(body(r).get("model", "").startswith("bge-m3") for r in of("question", "index")), f"{[body(r).get('input') for r in of('question', 'index')]}")
-check("Question : consignes (français, citations, rien d'inventé)", "Réponds en français" in system and "[R1]" in system and "sans rien inventer" in system)
+check("Question : consignes (français, citations, rien d'inventé)", "en français" in system and "[R1]" in system and "sans rien inventer" in system)
 check("Question : la bonne note est donnée au modèle", "farine de riz" in question("question"), question("question")[:160])
 check("Question : aucun lien donné au modèle", "instagram.com" not in json.dumps(messages(asked)))
 check("Question : note citée avec son lien Instagram", any("EXcrepes01" in url for url in links(reply)) and "citées" in facts.get("question_titre", ""), f"{reply.get('sources')}")

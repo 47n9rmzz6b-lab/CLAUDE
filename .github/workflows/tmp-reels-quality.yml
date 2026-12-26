@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        partie: ["consignes 17", "consignes 30", "consignes 28", "consignes 18", "consignes 3", "consignes 15,16", "consignes 7", "consignes 11", "consignes 34,29", "consignes 5,2", "consignes 21,0", "consignes 1,6", "consignes 19,20", "consignes 31,22"]
+        partie: ["consignes 17", "consignes 30", "consignes 28", "consignes 18", "consignes 3", "consignes 11", "consignes 5,2", "consignes 6,34", "consignes 35,36", "consignes 29,21", "consignes 1,19", "consignes 12,9"]
     steps:
       - uses: actions/checkout@v4
       - name: Ollama
@@ -33,4 +33,4 @@ jobs:
           wait; ollama list
           curl -s http://localhost:11434/api/show -d '{"model":"qwen3.5:9b"}' | python3 -c 'import json,sys; d=json.load(sys.stdin); print("REGLAGES", repr(d.get("parameters")), d.get("details"), d.get("capabilities"))'
       - name: Essai
-        run: docker run --rm --network host -v /tmp/essai:/app -v "/tmp/Mes réels:/notes" -w /app swift:6.1-noble .build/debug/essai /notes ${{ matrix.partie }} /app/consignes.json 3
+        run: docker run --rm --network host -v /tmp/essai:/app -v "/tmp/Mes réels:/notes" -w /app swift:6.1-noble .build/debug/essai /notes ${{ matrix.partie }} /app/consignes.json 5
