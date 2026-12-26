@@ -72,16 +72,29 @@ struct ModelInfo: Equatable {
         name.lowercased().hasPrefix("gpt-oss") || (family?.lowercased().contains("gptoss") ?? false)
     }
 
-    /// Mémoire nécessaire (estimation) : les poids du modèle, plus son contexte. Sans détail sur
-    /// l’architecture ou le contexte, on compte un cinquième de plus que les poids.
-    func memoryNeeded(weights: Int64, contextLength: Int?) -> Int64 {
-        guard let contextBytesPerToken, let contextLength else { return weights + weights / 5 }
+    /// Mémoire prise par le contexte (estimation), ou `nil` si l’architecture n’est pas connue.
+    func contextMemory(for contextLength: Int?) -> Int64? {
+        guard let contextBytesPerToken, let contextLength else { return nil }
         var tokens = contextLength
         if let slidingWindow, slidingWindow > 0, slidingWindow < contextLength {
             // Environ une couche sur deux garde tout le contexte.
             tokens = (contextLength + slidingWindow) / 2
         }
-        return weights + Int64(contextBytesPerToken) * Int64(tokens)
+        return Int64(contextBytesPerToken) * Int64(tokens)
+    }
+
+    /// Mémoire nécessaire (estimation) : les poids du modèle, plus son contexte. Faute de détails,
+    /// on compte un cinquième de plus que les poids.
+    func memoryNeeded(weights: Int64, contextLength: Int?) -> Int64 {
+        weights + (contextMemory(for: contextLength) ?? weights / 5)
+    }
+
+    /// Mémoire réellement occupée par ce modèle chargé. Ollama lit cette taille dans les messages de
+    /// son moteur et n’y trouve pas toujours les poids du modèle (constaté sur Mac avec Ollama 0.40) :
+    /// une fois le contexte retiré, il ne reste alors presque rien, et on les rajoute.
+    func occupiedMemory(reported: Int64, weights: Int64, contextLength: Int?) -> Int64 {
+        let withoutContext = reported - (contextMemory(for: contextLength) ?? 0)
+        return withoutContext < weights / 3 ? reported + weights : reported
     }
 
     /// Lit dans `/api/show` ce qu’il faut pour estimer la mémoire et la taille de contexte.

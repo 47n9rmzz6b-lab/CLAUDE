@@ -6,12 +6,25 @@ extension ChatStore {
 
     func refreshRunningModels() async {
         do {
-            let running = try await makeClient().runningModels().sorted { $0.size > $1.size }
+            let running = try await makeClient().runningModels()
+                .map { withRealSize($0) }
+                .sorted { $0.size > $1.size }
             if runningModels != running { runningModels = running }
         } catch {
             // Vérification interrompue par une réponse : la liste précédente reste bonne.
             if !Task.isCancelled, !runningModels.isEmpty { runningModels = [] }
         }
+    }
+
+    /// Complète la taille annoncée par Ollama si les poids du modèle y manquent.
+    private func withRealSize(_ running: RunningModel) -> RunningModel {
+        guard (running.format ?? "gguf") == "gguf",
+              let weights = models.first(where: { $0.name == running.name })?.size else { return running }
+        var running = running
+        running.size = info(for: running.name).occupiedMemory(
+            reported: running.size, weights: weights, contextLength: running.contextLength
+        )
+        return running
     }
 
     func runningModel(_ name: String) -> RunningModel? {

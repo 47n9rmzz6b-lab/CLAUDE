@@ -52,6 +52,21 @@ final class ModelMemoryTests: XCTestCase {
         XCTAssertEqual(ModelInfo.guessed(for: "x").memoryNeeded(weights: 5_000_000_000, contextLength: 8192), 6_000_000_000)
     }
 
+    /// Tailles relevées avec Ollama 0.40.22 sur un Mac : le contexte seul, sans les poids du modèle.
+    func testWeightsMissingFromTheReportedSizeAreAdded() {
+        var info = ModelInfo.guessed(for: "qwen3:0.6b")
+        info.contextBytesPerToken = 114_688
+        XCTAssertEqual(info.occupiedMemory(reported: 981_477_621, weights: 522_653_767, contextLength: 8192), 1_504_131_388)
+        XCTAssertEqual(info.occupiedMemory(reported: 1_937_778_933, weights: 522_653_767, contextLength: 16384), 2_460_432_700)
+
+        // Taille déjà complète, y compris avec un contexte compressé (OLLAMA_KV_CACHE_TYPE=q8_0) : inchangée.
+        info.contextBytesPerToken = 147_456
+        XCTAssertEqual(info.occupiedMemory(reported: 6_654_289_920, weights: 5_200_000_000, contextLength: 8192), 6_654_289_920)
+        XCTAssertEqual(info.occupiedMemory(reported: 6_600_000_000, weights: 5_200_000_000, contextLength: 16384), 6_600_000_000)
+        // Architecture inconnue.
+        XCTAssertEqual(ModelInfo.guessed(for: "x").occupiedMemory(reported: 5_500_000_000, weights: 5_000_000_000, contextLength: 8192), 5_500_000_000)
+    }
+
     func testSlidingWindowNeedsLessMemory() {
         var info = ModelInfo.guessed(for: "gemma3:4b")
         info.contextBytesPerToken = 100
@@ -210,6 +225,22 @@ final class StoreMemoryTests: XCTestCase {
         XCTAssertEqual(store.conversation(id)?.title, "Travail de nuit")
         let call = try XCTUnwrap(StubOllama.calls(to: "/api/chat").first)
         XCTAssertEqual((call.body["options"] as? [String: Any])?["num_ctx"] as? Int, 16384)
+    }
+
+    func testRunningModelsShowTheirRealSize() async {
+        StubOllama.start(["/api/ps": """
+        {"models":[
+          {"name":"qwen3:8b","size":1300000000,"details":{"format":"gguf"},"context_length":8192},
+          {"name":"autre:latest","size":900000000,"details":{"format":"gguf"},"context_length":8192}
+        ]}
+        """])
+        let store = makeStore()
+        store.modelInfo["qwen3:8b"]?.contextBytesPerToken = 147_456
+
+        await store.refreshRunningModels()
+
+        XCTAssertEqual(store.runningModels.map(\.name), ["qwen3:8b", "autre:latest"])
+        XCTAssertEqual(store.runningModels.map(\.size), [6_500_000_000, 900_000_000], "poids rajoutés quand on les connaît")
     }
 
     func testUnloadAsksOllamaToFreeTheMemory() async throws {

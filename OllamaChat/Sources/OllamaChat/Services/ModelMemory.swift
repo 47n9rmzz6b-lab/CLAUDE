@@ -5,6 +5,8 @@ struct RunningModel: Identifiable, Equatable {
     var name: String
     /// Mémoire occupée : le modèle et son contexte.
     var size: Int64
+    /// « gguf » pour le moteur habituel, qui réserve tout le contexte au chargement.
+    var format: String?
     var contextLength: Int?
     /// Moment où Ollama le déchargera s’il ne sert plus.
     var expiresAt: Date?
@@ -24,14 +26,19 @@ struct RunningModel: Identifiable, Equatable {
 
 extension RunningModel: Decodable {
     private enum CodingKeys: String, CodingKey {
-        case name, size
+        case name, size, details
         case contextLength = "context_length"
         case expiresAt = "expires_at"
+    }
+
+    private struct Details: Decodable {
+        let format: String?
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         name = try container.decode(String.self, forKey: .name)
+        format = try container.decodeIfPresent(Details.self, forKey: .details)?.format
         size = try container.decodeIfPresent(Int64.self, forKey: .size) ?? 0
         let length = try container.decodeIfPresent(Int.self, forKey: .contextLength) ?? 0
         contextLength = length > 0 ? length : nil
