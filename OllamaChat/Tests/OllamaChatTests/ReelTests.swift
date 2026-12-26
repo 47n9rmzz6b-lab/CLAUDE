@@ -738,7 +738,7 @@ final class ReelLibraryTests: XCTestCase {
         XCTAssertNil(chat.body["tools"], "pas de recherche web")
         XCTAssertEqual((chat.body["options"] as? [String: Any])?["temperature"] as? Double, ReelLibrary.temperature)
         let prompt = (chat.body["messages"] as? [[String: Any]] ?? []).compactMap { $0["content"] as? String }.joined(separator: "\n")
-        XCTAssertTrue(prompt.contains("Réponds en français"))
+        XCTAssertTrue(prompt.contains("Réponds toujours en français"))
         XCTAssertTrue(prompt.contains("Farine de riz et trois œufs."))
         XCTAssertFalse(prompt.contains("instagram.com"))
         XCTAssertEqual(Set(StubOllama.calls(to: "/api/embed").compactMap { $0.body["model"] as? String }), ["bge-m3:latest"])

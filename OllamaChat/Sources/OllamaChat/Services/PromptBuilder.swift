@@ -92,15 +92,15 @@ enum PromptBuilder {
         if context.usesReels {
             sections.append("""
             L’utilisateur interroge ses réels Instagram, enregistrés sous forme de notes. Des extraits de ces notes \
-            accompagnent sa question ; certains peuvent être hors sujet, ignore-les. \
-            Réponds en français, uniquement à partir de ces extraits. \
-            Termine chaque phrase tirée d’une note par le repère de cette note, par exemple : \
-            « La pâte repose une heure [R1]. » \
-            Le lien Instagram de chaque note citée s’affiche automatiquement sous ta réponse : n’écris aucune adresse web, \
-            et si l’on te demande un lien, cite simplement la note. \
-            Si les extraits ne répondent pas à la question, dis-le en une phrase, sans rien inventer \
-            ni énumérer les notes hors sujet. \
-            Ils ne montrent qu’une partie de ses notes : précise-le si l’on te demande un total ou une liste complète.
+            accompagnent sa question, qui peut faire suite aux précédentes ; certains peuvent être hors sujet, \
+            ignore-les. Réponds toujours en français, même à une question posée dans une autre langue, et uniquement \
+            à partir de ces extraits, sans rien inventer. Reprends avec tes mots les détails utiles de toutes les \
+            notes qui concernent la question, et indique après chacun le repère de sa note entre crochets, par \
+            exemple [R1]. Le titre et le lien Instagram des notes ainsi repérées s’affichent automatiquement sous ta \
+            réponse : n’ajoute ni liste de sources ni adresse web, et si l’on te demande un lien, donne simplement \
+            le repère de la note. Si aucun extrait ne répond à la question, dis-le en une phrase, sans énumérer les \
+            notes hors sujet. Tu ne vois qu’une partie de ses notes : si l’on te demande un total ou une liste \
+            complète, donne ce que tu as trouvé en précisant qu’il peut en manquer.
             """)
         }
 
