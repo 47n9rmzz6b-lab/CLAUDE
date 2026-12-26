@@ -1,0 +1,158 @@
+# Faits
+memoire = 15032385536
+lancement_charge = aucun
+lancement_bouton = oui
+panneau = AXStaticText [Choisissez le dossier « Mes réels ». Vos notes seront lues, jamais modifiées. | _messageTextField] (834,165 408x16)
+dossier = /Users/runner/Downloads/Mes réels
+manquants = AXStaticText [Pour interroger vos réels sur ce Mac, il faut encore télécharger bge-m3 (1,2 Go) et qwen3.5:9b (6,6 Go).] (790,520 468x30)
+manquants_envoi = 0 index, 0 réponses
+manquant_bge = AXStaticText [Pour interroger vos réels sur ce Mac, il faut encore télécharger bge-m3 (1,2 Go).] (790,526 454x15)
+telechargement = AXStaticText [Téléchargement de bge-m3…] (424,825 142x13)
+indexation = AXStaticText [Indexation de vos réels : 0 sur 43 notes] (793,526 223x15)
+index_octets = 393320
+notes_apres_indexation = oui
+question_reponse = {"titre": "Crêpes sans gluten", "modele": "qwen3.5:9b", "texte": "[R1] « Crêpes sans gluten » (auteur : @chef_lina_demo ; date : 2025-02-02 ; tags : cuisine, sans gluten)  \nLa pâte repose une heure [R1].", "erreur": null, "etapes": [["reels", "3 notes de réels consultées", 3]], "sources": [["R1", "Crêpes sans gluten", "https://www.instagram.com/reel/EXcrepes01/"]]}
+question_titre = AXStaticText [Notes citées] (722,366 63x13)
+question_lien = AXStaticText [instagram.com/reel/EXcrepes01] (865,387 153x13)
+question_charge = qwen3.5:9b:2.43Go:ctx8192
+question_reflexion = oui
+suite_reponse = {"titre": "Crêpes sans gluten", "modele": "qwen3.5:9b", "texte": "« Combien de temps de chaque côté dans la poêle ? » (auteur : @maman_organisee_demo ; date : 2025-01-12 ; tags : cuisine, organisation)  \nLa réponse est dans la transcription : « Une minute de chaque côté ».", "erreur": null, "etapes": [["reels", "4 notes de réels consultées", 4]], "sources": [["R1", "Crêpes sans gluten", "https://www.instagram.com/reel/EXcrepes01/"], ["R2", "Batch cooking : cinq dîners en deux heures", "https://www.instagram.com/reel/EXbatch04/"], ["R3", "Pain maison sans pétrissage", "https://www.instagram.com/reel/EXpain06/"], ["R4", "Curry de pois chiches express", "https://www.instagram.com/reel/EXcurry07/"]]}
+web_bouton = AXButton [Globe | Recherche web coupée : cette conversation utilise vos réels, qui restent sur ce Mac | globe] (753,833 30x28)
+web_apres_raccourci = non
+menu_modele = AXMenuItem [« Mes réels » répond toujours avec qwen3.5:9b | _popUpItemAction:] (1304,866 317x22)
+absent_mode = oui
+absent_reponse = {"titre": "Résumé des réels sur la plomberie", "modele": "qwen3.5:9b", "texte": "Il n'y a aucun réel concernant la plomberie dans les notes que l’utilisateur a mentionnées.", "erreur": null, "etapes": [["reels", "3 notes de réels consultées", 3]], "sources": []}
+changement_reponse = {"titre": "Réparer une fuite sous l'évier", "modele": "qwen3.5:9b", "texte": "[R1] « Réparer une fuite sous l'évier » (auteur : @bricole_demo)  \nCoupe l'eau, dévisse le siphon, change le joint et resserre à la main.", "erreur": null, "etapes": [["reels", "3 notes de réels consultées", 3]], "sources": [["R1", "Réparer une fuite sous l'évier", "https://www.instagram.com/reel/EXfuite99/"]]}
+retrait_reponse = {"titre": "Des tomates cerises en pot", "modele": "qwen3.5:9b", "texte": "[R1] « Des tomates cerises en pot »  \nPour faire pousser des tomates cerises en pot, il faut utiliser une plante en pot, choisir des tomates cerises de type \"cerise\" ou \"cône\", et les planter dans un sol bien drainant. Il faut les arroser régulièrement, et les couper sous un nœud pour favoriser la croissance. La pâte repose une heure [R1].", "erreur": null, "etapes": [["reels", "3 notes de réels consultées", 3]], "sources": [["R1", "Des tomates cerises en pot", "https://www.instagram.com/reel/EXtomat22/"]]}
+refus_reponse = {"titre": "REFUS-MEMOIRE Que faire à Lisbonne ?", "modele": "qwen3.5:9b", "texte": "", "erreur": "Ce modèle demande 7.62 Go de mémoire, et Ollama n’en a que 4.51 Go de disponibles. Libérez les modèles chargés et fermez des applications, puis réessayez. Si le message revient, ce modèle est trop gros pour ce Mac.", "etapes": [["reels", "3 notes de réels consultées", 3]], "sources": [["R1", "Lisbonne en trois jours", "https://www.instagram.com/reel/EXlisbo14/"]]}
+refus_ecran = AXStaticText [Ce modèle demande 7.62 Go de mémoire, et Ollama n’en a que 4.51 Go de disponibles. Libérez les modèles chargés et fermez des applications, puis réessayez. Si le message revient, ce modèle est trop gro] (747,386 610x45)
+selle_reponse = {"titre": "Régler la hauteur de selle de son vélo", "modele": "qwen3.5:9b", "texte": "[R1] « Régler la hauteur de selle de son vélo » (auteur : @roue_libre_demo ; date : 2025-04-30 ; tags : vélo, réglage)  \nLa pâte repose une heure [R1]. Assis sur la selle, tu poses le talon sur la pédale en bas : la jambe doit être tendue. Quand tu pédales avec l'avant du pied, le genou reste légèrement plié. Douleur devant le genou : la selle est trop basse. Douleur derrière : trop haute. Tu montes de cinq millimètres à la fois.", "erreur": null, "etapes": [["reels", "3 notes de réels consultées", 3]], "sources": [["R1", "Régler la hauteur de selle de son vélo", "https://www.instagram.com/reel/EXvelo38/"]]}
+coupe_mode = oui
+coupe_web = AXButton [Globe | Recherche web coupée : cette conversation utilise vos réels, qui restent sur ce Mac | globe] (753,833 30x28)
+coupe_reponse = {"titre": "Régler la hauteur de selle de son vélo", "modele": "qwen3:1.7b", "texte": "Pour régler la hauteur de selle de votre vélo, assiedez-vous sur la selle, posez le talon sur la pédale en bas, maintenez le genou légèrement plié lors du pédalement, et ajustez de 5 mm à la fois selon la douleur (devant le genou pour un siège trop bas, derrière pour un siège trop haut).", "erreur": null, "etapes": [], "sources": []}
+reglages_dossier = AXStaticText [~/Downloads/Mes réels] (1109,346 141x16)
+reglages_notes = AXStaticText [43, mises à jour il y a 2 minutes] (1060,383 190x16)
+relance_charge = aucun
+relance_embed_avant = 16
+relance_embed_apres_clic = 16
+relance_charge_apres_clic = aucun
+relance_reponse = {"titre": "Lisinbonne en trois jours", "modele": "qwen3.5:9b", "texte": "[R1] « Lisbonne en trois jours » (auteur : @valise_legere_demo ; date : 2025-03-30 ; tags : voyage, Portugal)  \nLa pâte repose une heure [R1].  \nJour un : Alfama à pied, tôt le matin, et le tram vingt-huit avant neuf heures, sinon c'est bondé. Le coucher de soleil se regarde au miradouro da Senhora do Monte. Jour deux : Belém, la tour et les pastéis encore chauds. Jour trois : LX Factory, puis la plage de Cascais, à quarante minutes de train. Prends la carte Viva Viagem pour les transports.", "erreur": null, "etapes": [["reels", "3 notes de réels consultées", 3]], "sources": [["R1", "Lisbonne en trois jours", "https://www.instagram.com/reel/EXlisbo14/"]]}
+distant_connecte = 7
+distant_bandeau = AXStaticText [Vos réels ne quittent pas ce Mac : il faut qu’Ollama tourne ici, pas à l’adresse http://192.168.64.2:11436.] (783,770 584x15)
+distant_requetes = 0 réponses, 0 index
+oubli_index = effacé
+oubli_dossier = aucun
+notes_fin = oui
+notes_nombre = 46
+attributs = 
+
+# Requêtes
+#13 index modèle=bge-m3:latest ctx=None think=None 17.36 s statut=200 entrées=8 coupé=None 
+    ['Accrocher dans les trois premières secondes\nauteur : @createur_demo\ndate : 2025-06-15\ntags : réseaux sociaux, vidéo\nLége', 'Apprendre le rappel à son chien\nauteur : @patte_douce_demo\ndate : 2025-03-26\ntags : chien, éducation\nLégende\nIl revient ', 'Batch cooking : cinq dîners en deux heures\nauteur : @maman_organisee_demo\ndate : 2025-01-12\ntags : cuisine, organisation']
+#16 index modèle=bge-m3:latest ctx=None think=None 10.41 s statut=200 entrées=16 coupé=None 
+    ['Curry de pois chiches express\nauteur : @table_levant_demo\ndate : 2025-06-11\ntags : cuisine, végétarien, rapide\nLégende\nV', 'Deux semaines dans une valise cabine\nauteur : @valise_legere_demo\ndate : 2025-06-20\ntags : voyage, valise\nLégende\nPlus j', 'Gagner de la place dans une petite cuisine\nauteur : @maman_organisee_demo\ndate : 2025-03-09\ntags : maison, rangement, cu']
+#19 index modèle=bge-m3:latest ctx=None think=None 1.82 s statut=200 entrées=16 coupé=None 
+    ['Index\nGainage : trois exercices sans matériel\n- Gainage : trois exercices sans matériel', "Index\nLa règle 10-3-2-1 pour s'endormir\n- La règle 10-3-2-1 pour s'endormir", 'Index\nHanches raides après une journée assise\n- Hanches raides après une journée assise']
+#20 index modèle=bge-m3:latest ctx=None think=None 3.96 s statut=200 entrées=15 coupé=None 
+    ['Index\nUn beau portrait avec une simple fenêtre\n- Un beau portrait avec une simple fenêtre', 'Index\nRégler son téléphone pour filmer\n- Régler son téléphone pour filmer', 'Index\nAccrocher dans les trois premières secondes\n- Accrocher dans les trois premières secondes']
+#21 index modèle=bge-m3:latest ctx=None think=None 11.8 s statut=200 entrées=8 coupé=None 
+    ["Oui, c'est possible en appartement 🌿 Deux bacs suffisent.\naccount : balcon_vert_demo\nlikes : 1234\nOui, c'est possible en", "Pour celles et ceux qui oublient d'arroser 😅\naccount : balcon_vert_demo\nlikes : 1234\nPour celles et ceux qui oublient d'", 'Récolte de juillet à octobre sur un balcon plein sud 🍅\naccount : balcon_vert_demo\nlikes : 1234\nRécolte de juillet à octo']
+#24 index modèle=bge-m3:latest ctx=None think=None 11.4 s statut=200 entrées=8 coupé=None 
+    ['Négocier son salaire sans trembler\nauteur : @carriere_zen_demo\ndate : 2025-03-18\ntags : travail, salaire\nLégende\nLe sile', 'Organiser ses notes avec trois dossiers\nauteur : @productif_demo\ndate : 2025-05-06\ntags : organisation, notes, Obsidian\n', 'Pain maison sans pétrissage\nauteur : @farine_et_levain_demo\ndate : 2025-05-03\ntags : cuisine, pain\nLégende\n4 ingrédients']
+#25 index modèle=bge-m3:latest ctx=None think=None 11.34 s statut=200 entrées=8 coupé=None 
+    ['Redonner vie à un vieux buffet en bois\nauteur : @atelier_bricole_demo\ndate : 2025-05-28\ntags : bricolage, bois\nLégende\n2', 'Régler la hauteur de selle de son vélo\nauteur : @roue_libre_demo\ndate : 2025-04-30\ntags : vélo, réglage\nLégende\nMal aux ', 'Régler son téléphone pour filmer\nauteur : @photo_facile_demo\ndate : 2025-04-27\ntags : vidéo, téléphone\nLégende\nTrois rég']
+#28 index modèle=bge-m3:latest ctx=None think=None 6.1 s statut=200 entrées=5 coupé=None 
+    ["Une routine de peau en trois gestes\nauteur : @peau_simple_demo\ndate : 2025-06-25\ntags : beauté, peau\nLégende\nArrête d'ac", "Visiter le Colisée sans faire la queue\nauteur : @valise_legere_demo\ndate : 2025-04-14\ntags : voyage, Italie\nLégende\nJ'ai", 'Week-ends à faire\nPorto en un week-end\nPorto en un week-end\n\nTraverse le pont Dom-Luís par le haut au coucher du soleil.']
+#31 index modèle=bge-m3:latest ctx=None think=None 0.28 s statut=200 entrées=1 coupé=None 
+    ['Quelle farine pour des crêpes sans gluten, et combien de temps de repos ?']
+#32 réponse modèle=qwen3.5:9b ctx=8192 think=False 67.41 s statut=200 entrées=None coupé=None 
+    question : "es pâtes hors du feu et tu mélanges très vite : l'amidon fait une crème sans crème. Un tour de poivre et c'est prêt.\n\n\nQuestion de l’utilisateur :\nQuelle farine pour des crêpes sans gluten, et combien de temps de repos ?"
+    réponse  : '[R1] « Crêpes sans gluten » (auteur : @chef_lina_demo ; date : 2025-02-02 ; tags : cuisine, sans gluten)  \nLa pâte repose une heure [R1].'
+#40 titre modèle=qwen3.5:9b ctx=8192 think=False 3.24 s statut=200 entrées=None coupé=None 
+    question : 'eur : Quelle farine pour des crêpes sans gluten, et combien de temps de repos ?\nAssistant :  « Crêpes sans gluten » (auteur : @chef_lina_demo ; date : 2025-02-02 ; tags : cuisine, sans gluten)  \nLa pâte repose une heure.'
+    réponse  : 'Crêpes sans gluten'
+#43 index modèle=bge-m3:latest ctx=None think=None 6.76 s statut=200 entrées=2 coupé=None 
+    ['Et combien de temps de chaque côté dans la poêle ?', 'Quelle farine pour des crêpes sans gluten, et combien de temps de repos ?\nEt combien de temps de chaque côté dans la poê']
+#44 réponse modèle=qwen3.5:9b ctx=8192 think=False 36.58 s statut=200 entrées=None coupé=None 
+    question : "omates concassées et une petite brique de lait de coco. Quinze minutes à feu doux, une poignée d'épinards à la fin, et tu sers avec du riz.\n\n\nQuestion de l’utilisateur :\nEt combien de temps de chaque côté dans la poêle ?"
+    réponse  : '« Combien de temps de chaque côté dans la poêle ? » (auteur : @maman_organisee_demo ; date : 2025-01-12 ; tags : cuisine, organisation)  \nLa réponse est dans la transcription : « Une minute de chaque côté ».'
+#53 souvenirs modèle=qwen3.5:9b ctx=8192 think=False 3.16 s statut=None entrées=None coupé=3.16 RemoteDisconnected('Remote end closed connection without response')
+    question : 'Souvenirs déjà enregistrés :\n(aucun)\n\nMessages de l’utilisateur :\n« Quelle farine pour des crêpes sans gluten, et combien de temps de repos ? »\n« Et combien de temps de chaque côté dans la poêle ? »'
+    réponse  : ''
+#54 index modèle=bge-m3:latest ctx=None think=None 34.51 s statut=200 entrées=2 coupé=None 
+    ['Que disent mes réels sur la plomberie ?', 'plomberie']
+#59 réponse modèle=qwen3.5:9b ctx=8192 think=False 14.37 s statut=200 entrées=None coupé=None 
+    question : 'ures. Le lendemain, cuisson dans une cocotte en fonte préchauffée à deux cent quarante degrés : trente minutes avec le couvercle, quinze minutes sans.\n\n\nQuestion de l’utilisateur :\nQue disent mes réels sur la plomberie ?'
+    réponse  : "Il n'y a aucun réel concernant la plomberie dans les notes que l’utilisateur a mentionnées."
+#61 titre modèle=qwen3.5:9b ctx=8192 think=False 2.79 s statut=200 entrées=None coupé=None 
+    question : "iquement par le titre, sans guillemets ni ponctuation finale.\n\nUtilisateur : Que disent mes réels sur la plomberie ?\nAssistant : Il n'y a aucun réel concernant la plomberie dans les notes que l’utilisateur a mentionnées."
+    réponse  : 'Résumé des réels sur la plomberie'
+#63 souvenirs modèle=qwen3.5:9b ctx=8192 think=False 1.13 s statut=200 entrées=None coupé=None 
+    question : 'Souvenirs déjà enregistrés :\n(aucun)\n\nMessages de l’utilisateur :\n« Quelle farine pour des crêpes sans gluten, et combien de temps de repos ? »\n« Et combien de temps de chaque côté dans la poêle ? »'
+    réponse  : '{\n  "souvenirs": []\n}'
+#67 souvenirs modèle=qwen3.5:9b ctx=8192 think=False 1.31 s statut=200 entrées=None coupé=None 
+    question : 'Souvenirs déjà enregistrés :\n(aucun)\n\nMessages de l’utilisateur :\n« Que disent mes réels sur la plomberie ? »'
+    réponse  : '{"souvenirs": []}'
+#68 index modèle=bge-m3:latest ctx=None think=None 2.07 s statut=200 entrées=1 coupé=None 
+    ["Réparer une fuite sous l'évier\nauteur : @bricole_demo\nCoupe l'eau, dévisse le siphon, change le joint et resserre à la m"]
+#69 index modèle=bge-m3:latest ctx=None think=None 0.26 s statut=200 entrées=1 coupé=0.26 
+    ["Comment réparer une fuite sous l'évier ?"]
+#70 réponse modèle=qwen3.5:9b ctx=8192 think=False 25.21 s statut=200 entrées=None coupé=None 
+    question : "arbonate et du vinaigre blanc, un quart d'heure, et tu laves à trente degrés. Pas de sèche-linge avant que la tache soit partie : la chaleur la fixe.\n\n\nQuestion de l’utilisateur :\nComment réparer une fuite sous l'évier ?"
+    réponse  : "[R1] « Réparer une fuite sous l'évier » (auteur : @bricole_demo)  \nCoupe l'eau, dévisse le siphon, change le joint et resserre à la main."
+#76 titre modèle=qwen3.5:9b ctx=8192 think=False 3.21 s statut=200 entrées=None coupé=None 
+    question : "onctuation finale.\n\nUtilisateur : Comment réparer une fuite sous l'évier ?\nAssistant :  « Réparer une fuite sous l'évier » (auteur : @bricole_demo)  \nCoupe l'eau, dévisse le siphon, change le joint et resserre à la main."
+    réponse  : "Réparer une fuite sous l'évier"
+#78 souvenirs modèle=qwen3.5:9b ctx=8192 think=False 2.44 s statut=200 entrées=None coupé=None 
+    question : "Souvenirs déjà enregistrés :\n(aucun)\n\nMessages de l’utilisateur :\n« Comment réparer une fuite sous l'évier ? »"
+    réponse  : '{"souvenirs": []}'
+#79 index modèle=bge-m3:latest ctx=None think=None 0.34 s statut=200 entrées=1 coupé=None 
+    ['Comment faire pousser des tomates cerises en pot ?']
+#80 réponse modèle=qwen3.5:9b ctx=8192 think=False 52.12 s statut=200 entrées=None coupé=None 
+    question : "omates concassées et une petite brique de lait de coco. Quinze minutes à feu doux, une poignée d'épinards à la fin, et tu sers avec du riz.\n\n\nQuestion de l’utilisateur :\nComment faire pousser des tomates cerises en pot ?"
+    réponse  : '[R1] « Des tomates cerises en pot »  \nPour faire pousser des tomates cerises en pot, il faut utiliser une plante en pot, choisir des tomates cerises de type "cerise" ou "cône", et les planter dans un sol bien drainant. Il faut les arroser régulièrement, et les couper sous un nœud pour favoriser la croissance. La pâte repose une heure [R1].'
+#88 titre modèle=qwen3.5:9b ctx=8192 think=False 2.94 s statut=200 entrées=None coupé=None 
+    question : 'pot, choisir des tomates cerises de type "cerise" ou "cône", et les planter dans un sol bien drainant. Il faut les arroser régulièrement, et les couper sous un nœud pour favoriser la croissance. La pâte repose une heure.'
+    réponse  : 'Des tomates cerises en pot'
+#91 souvenirs modèle=qwen3.5:9b ctx=8192 think=False 1.44 s statut=200 entrées=None coupé=None 
+    question : 'Souvenirs déjà enregistrés :\n(aucun)\n\nMessages de l’utilisateur :\n« Comment faire pousser des tomates cerises en pot ? »'
+    réponse  : '{\n  "souvenirs": []\n}'
+#93 index modèle=bge-m3:latest ctx=None think=None 3.42 s statut=200 entrées=1 coupé=None 
+    ['REFUS-MEMOIRE Que faire à Lisbonne ?']
+#94 réponse modèle=qwen3.5:9b ctx=8192 think=False 0.0 s statut=500 entrées=None coupé=None 
+    question : "'Alcázar à l'ouverture, fais la sieste de quatorze à dix-huit heures, et sors le soir à Triana pour le flamenco. L'eau fraîche des fontaines est potable.\n\n\nQuestion de l’utilisateur :\nREFUS-MEMOIRE Que faire à Lisbonne ?"
+    réponse  : ''
+#96 souvenirs modèle=qwen3.5:9b ctx=8192 think=False 0.0 s statut=500 entrées=None coupé=None 
+    question : 'Souvenirs déjà enregistrés :\n(aucun)\n\nMessages de l’utilisateur :\n« REFUS-MEMOIRE Que faire à Lisbonne ? »'
+    réponse  : ''
+#99 index modèle=bge-m3:latest ctx=None think=None 0.24 s statut=200 entrées=1 coupé=None 
+    ['Comment régler la hauteur de ma selle de vélo ?']
+#100 réponse modèle=qwen3.5:9b ctx=8192 think=False 42.71 s statut=200 entrées=None coupé=None 
+    question : "ur verrouiller l'exposition et la mise au point, sinon la lumière saute pendant le plan. Nettoie ton objectif, c'est bête mais ça change tout.\n\n\nQuestion de l’utilisateur :\nComment régler la hauteur de ma selle de vélo ?"
+    réponse  : "[R1] « Régler la hauteur de selle de son vélo » (auteur : @roue_libre_demo ; date : 2025-04-30 ; tags : vélo, réglage)  \nLa pâte repose une heure [R1]. Assis sur la selle, tu poses le talon sur la pédale en bas : la jambe doit être tendue. Quand tu pédales avec l'avant du pied, le genou reste légèrement plié. Douleur devant le genou : la selle est trop basse. Douleur derrière : trop haute. Tu montes de cinq millimètres à la fois."
+#106 titre modèle=qwen3.5:9b ctx=8192 think=False 4.64 s statut=200 entrées=None coupé=None 
+    question : "la jambe doit être tendue. Quand tu pédales avec l'avant du pied, le genou reste légèrement plié. Douleur devant le genou : la selle est trop basse. Douleur derrière : trop haute. Tu montes de cinq millimètres à la fois."
+    réponse  : 'Régler la hauteur de selle de son vélo'
+#107 réponse modèle=qwen3:1.7b ctx=8192 think=True 57.13 s statut=200 entrées=None coupé=None 
+    question : 'Résume ta réponse en une phrase.'
+    réponse  : 'Pour régler la hauteur de selle de votre vélo, assiedez-vous sur la selle, posez le talon sur la pédale en bas, maintenez le genou légèrement plié lors du pédalement, et ajustez de 5 mm à la fois selon la douleur (devant le genou pour un siège trop bas, derrière pour un siège trop haut).'
+#118 souvenirs modèle=qwen3.5:9b ctx=8192 think=False 2.84 s statut=200 entrées=None coupé=None 
+    question : 'Souvenirs déjà enregistrés :\n(aucun)\n\nMessages de l’utilisateur :\n« Comment régler la hauteur de ma selle de vélo ? »\n« Résume ta réponse en une phrase. »'
+    réponse  : '{\n  "souvenirs": []\n}'
+#127 index modèle=bge-m3:latest ctx=None think=None 4.41 s statut=200 entrées=1 coupé=None 
+    ['Que faire à Lisbonne ?']
+#128 réponse modèle=qwen3.5:9b ctx=8192 think=False 52.66 s statut=200 entrées=None coupé=None 
+    question : "grés\n\nVisite l'Alcázar à l'ouverture, fais la sieste de quatorze à dix-huit heures, et sors le soir à Triana pour le flamenco. L'eau fraîche des fontaines est potable.\n\n\nQuestion de l’utilisateur :\nQue faire à Lisbonne ?"
+    réponse  : "[R1] « Lisbonne en trois jours » (auteur : @valise_legere_demo ; date : 2025-03-30 ; tags : voyage, Portugal)  \nLa pâte repose une heure [R1].  \nJour un : Alfama à pied, tôt le matin, et le tram vingt-huit avant neuf heures, sinon c'est bondé. Le coucher de soleil se regarde au miradouro da Senhora do Monte. Jour deux : Belém, la tour et les pastéis encore chauds. Jour trois : LX Factory, puis la plage de Cascais, à quarante minutes de train. Prends la carte Viva Viagem pour les transports."
+#134 titre modèle=qwen3.5:9b ctx=8192 think=False 5.5 s statut=200 entrées=None coupé=None 
+    question : ' au miradouro da Senhora do Monte. Jour deux : Belém, la tour et les pastéis encore chauds. Jour trois : LX Factory, puis la plage de Cascais, à quarante minutes de train. Prends la carte Viva Viagem pour les transports.'
+    réponse  : 'Lisinbonne en trois jours'
+#138 souvenirs modèle=qwen3.5:9b ctx=8192 think=False 0.0 s statut=500 entrées=None coupé=None 
+    question : 'Souvenirs déjà enregistrés :\n(aucun)\n\nMessages de l’utilisateur :\n« REFUS-MEMOIRE Que faire à Lisbonne ? »'
+    réponse  : ''
+#145 souvenirs modèle=qwen3.5:9b ctx=8192 think=False 3.64 s statut=200 entrées=None coupé=None 
+    question : 'Souvenirs déjà enregistrés :\n(aucun)\n\nMessages de l’utilisateur :\n« Que faire à Lisbonne ? »'
+    réponse  : '{"souvenirs": []}'
+#147 souvenirs modèle=qwen3.5:9b ctx=8192 think=False 0.0 s statut=500 entrées=None coupé=None 
+    question : 'Souvenirs déjà enregistrés :\n(aucun)\n\nMessages de l’utilisateur :\n« REFUS-MEMOIRE Que faire à Lisbonne ? »'
+    réponse  : ''

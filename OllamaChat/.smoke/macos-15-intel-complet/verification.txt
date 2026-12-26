@@ -1,0 +1,56 @@
+[OK] Lancement : aucun modèle chargé — aucun
+[OK] Bouton « Mes réels » présent
+[OK] Premier clic : demande le dossier — AXStaticText [Choisissez le dossier « Mes réels ». Vos notes seront lues, jamais modifiées. | _messageTextField] (834,165 408x16)
+[OK] Dossier retenu : Téléchargements/Mes réels — /Users/runner/Downloads/Mes réels
+[OK] Bandeau : les deux modèles à télécharger, avec leur taille — AXStaticText [Pour interroger vos réels sur ce Mac, il faut encore télécharger bge-m3 (1,2 Go) et qwen3.5:9b (6,6 Go).] (790,520 468x30)
+[OK] Bandeau : modèle trop gros pour ce Mac signalé avant le téléchargement, seulement s'il l'est — 14 Go de mémoire
+[OK] Rien n'est envoyé tant qu'il manque un modèle — 0 index, 0 réponses
+[OK] Bandeau : seulement bge-m3 ensuite — AXStaticText [Pour interroger vos réels sur ce Mac, il faut encore télécharger bge-m3 (1,2 Go).] (790,526 454x15)
+[OK] Téléchargement affiché dans le bandeau — AXStaticText [Téléchargement de bge-m3…] (424,825 142x13)
+[OK] Indexation lancée d'elle-même après le téléchargement — 8 requêtes, 84 passages, 74 s
+[OK] Avancement de l'indexation affiché — AXStaticText [Indexation de vos réels : 0 sur 43 notes] (793,526 223x15)
+[OK] Index enregistré dans le dossier de l'app — 393320
+[OK] Notes identiques après l'indexation (contenu, dates, droits)
+[OK] Question : répond avec qwen3.5:9b — qwen3.5:9b
+[OK] Question : sans réflexion, coupée dans ce mode — think=False, bouton : oui
+[OK] Question : recherche avec bge-m3 — [['Quelle farine pour des crêpes sans gluten, et combien de temps de repos ?']]
+[OK] Question : consignes (français, citations, rien d'inventé)
+[OK] Question : la bonne note est donnée au modèle — Extraits des notes de réels les plus proches de la question (3 notes sur 43) :
+
+[R1] « Crêpes sans gluten » (auteur : @chef_lina_demo ; date : 2025-02-02 ; tags
+[OK] Question : aucun lien donné au modèle
+[OK] Question : note citée avec son lien Instagram — [['R1', 'Crêpes sans gluten', 'https://www.instagram.com/reel/EXcrepes01/']]
+[OK] Question : lien visible à l'écran — AXStaticText [instagram.com/reel/EXcrepes01] (865,387 153x13)
+[OK] Question : contexte de 8 192 au plus — {'temperature': 0.3, 'num_ctx': 8192}, 806 jetons lus
+[INFO] Question : modèles chargés — qwen3.5:9b:2.43Go:ctx8192
+[OK] Suite : retrouve la même note — '« Combien de temps de chaque côté dans la poêle ? » (auteur : @maman_organisee_demo ; date : 2025-01-12 ; tags : cuisine, organisation)  \nLa réponse est dans la transcription : « Une minute de chaque '
+[OK] Recherche web coupée (bouton) — AXButton [Globe | Recherche web coupée : cette conversation utilise vos réels, qui restent sur ce Mac | globe] (753,833 30x28)
+[OK] Recherche web coupée (raccourci clavier)
+[OK] Menu des modèles : explication — AXMenuItem [« Mes réels » répond toujours avec qwen3.5:9b | _popUpItemAction:] (1304,866 317x22)
+[OK] Aucun outil web proposé au modèle — []
+[OK] Aucune recherche web — []
+[OK] Nouvelle conversation : le mode reste activé
+[OK] Sujet absent : réponse à relire — "Il n'y a aucun réel concernant la plomberie dans les notes que l’utilisateur a mentionnées." ; notes montrées : []
+[OK] Note ajoutée : trouvée à la question suivante — "[R1] « Réparer une fuite sous l'évier » (auteur : @bricole_demo)  \nCoupe l'eau, dévisse le siphon, change le joint et resserre à la main."
+[OK] Note ajoutée : elle seule est relue par bge-m3 — passages envoyés : [1, 1, 1]
+[OK] Note retirée : son contenu n'est plus donné au modèle — notes montrées : ['Des tomates cerises en pot']
+[ÉCHEC] Refus faute de mémoire : expliqué en français — 'Ce modèle demande 7.62 Go de mémoire, et Ollama n’en a que 4.51 Go de disponibles. Libérez les modèles chargés et fermez des applications, puis réessayez. Si le message revient, ce modèle est trop gros pour ce Mac.'
+[OK] Mode coupé : le modèle habituel répond — qwen3:1.7b
+[OK] Mode coupé : la réflexion habituelle revient — think=True
+[OK] Mode coupé : plus d'extraits, ni de repères [R…]
+[OK] Mode coupé : la recherche web reste bloquée dans cette conversation — AXButton [Globe | Recherche web coupée : cette conversation utilise vos réels, qui restent sur ce Mac | globe] (753,833 30x28)
+[OK] Réglages : dossier affiché — AXStaticText [~/Downloads/Mes réels] (1109,346 141x16)
+[OK] Réglages : nombre de notes — AXStaticText [43, mises à jour il y a 2 minutes] (1060,383 190x16)
+[OK] Relance : aucun modèle chargé — aucun
+[OK] Relance : rien à réindexer, donc rien de chargé — 16 puis 16, aucun
+[OK] Relance : répond avec la bonne note — '[R1] « Lisbonne en trois jours » (auteur : @valise_legere_demo ; date : 2025-03-30 ; tags : voyage, Portugal)  \nLa pâte repose une heure [R1].  \nJour un : Alfama à pied, tôt le matin, et le tram vingt'
+[OK] Ollama distant : l'app s'y connecte bien — 7
+[OK] Ollama distant : refus expliqué — AXStaticText [Vos réels ne quittent pas ce Mac : il faut qu’Ollama tourne ici, pas à l’adresse http://192.168.64.2:11436.] (783,770 584x15)
+[OK] Ollama distant : rien ne lui est envoyé — 0 réponses, 0 index
+[OK] Dossier oublié : index effacé — effacé, aucun
+[OK] À la fin, notes identiques (contenu, dates, droits) — 46 fichiers ; attributs : 
+[OK] Réseau : l'app ne parle qu'à Ollama, sur ce Mac — {'TCP 127.0.0.1:11435': 1017}
+[OK] Aucune erreur renvoyée par Ollama — []
+[OK] Aucun plantage — []
+
+50 OK, 1 échec(s), 1 info
