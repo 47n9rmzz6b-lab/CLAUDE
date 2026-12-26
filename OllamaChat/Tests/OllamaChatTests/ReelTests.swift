@@ -586,6 +586,46 @@ final class ReelLibraryTests: XCTestCase {
         XCTAssertEqual(hits.first?.title, "Yoga du soir")
     }
 
+    /// Tout réexporter change les dates ou les noms des notes, pas leur contenu ; une longue liste ne gagne souvent qu’un réel.
+    func testUnchangedPassagesAreNotIndexedAgain() async throws {
+        func reels(_ count: Int) -> String {
+            (1...count).map { "## Sujet \($0)\nhttps://www.instagram.com/reel/N\($0)/\nTexte du réel \($0)." }.joined(separator: "\n\n")
+        }
+        try write("Liste.md", reels(20))
+        var embedded: [String] = []
+        let library = ReelLibrary(url: directory.appending(path: "reels.index"))
+        library.setFolder(folder)
+        func update() async throws {
+            library.startUpdate(model: "bge-m3") { texts in
+                embedded += texts
+                return texts.map(Self.vector)
+            }
+            try await library.waitForUpdate {}
+        }
+        try await update()
+        XCTAssertEqual(embedded.count, 23)
+
+        embedded = []
+        for path in ["yoga.md", "Liste.md"] {
+            let file = folder.appending(path: path).path(percentEncoded: false)
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: 3_600)], ofItemAtPath: file)
+        }
+        try await update()
+        XCTAssertEqual(embedded, [], "mêmes textes, autres dates")
+
+        try FileManager.default.moveItem(at: folder.appending(path: "yoga.md"), to: folder.appending(path: "Cuisine/2025 yoga.md"))
+        try await update()
+        XCTAssertEqual(embedded, [], "note déplacée et renommée")
+        XCTAssertEqual(library.noteCount, 4)
+
+        try write("Liste.md", reels(21))
+        try await update()
+        XCTAssertEqual(embedded.count, 1, "\(embedded)")
+        XCTAssertTrue(embedded.first?.contains("Texte du réel 21.") ?? false)
+        let hits = await library.search([Self.query("Sujet 21"), Self.query("Sujet 3")])
+        XCTAssertTrue(hits.contains { $0.title == "Sujet 21" } && hits.contains { $0.title == "Sujet 3" }, "\(hits.map(\.title))")
+    }
+
     func testForgettingTheFolderDuringIndexingLeavesNothingInTheApp() async throws {
         let before = try snapshot()
         let index = directory.appending(path: "reels.index")

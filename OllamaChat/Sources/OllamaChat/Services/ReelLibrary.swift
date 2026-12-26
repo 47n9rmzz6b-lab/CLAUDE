@@ -450,43 +450,40 @@ final class ReelLibrary {
         status = .reading
         let previous = await currentIndex()
         let isCurrent = previous?.model == model
-        let known = Dictionary((isCurrent ? previous?.notes ?? [] : []).map { ($0.path, $0) }) { first, _ in first }
+        let known = isCurrent ? previous?.notes ?? [] : []
         let files = try await Task.detached(priority: .userInitiated) { try ReelFolder.files(in: folder) }.value
 
-        var notes: [ReelIndex.Note] = []
-        var changed: [ReelFolder.File] = []
-        for file in files {
-            if let note = known[file.path], note.size == file.size, note.modified == file.modified {
-                notes.append(note)
-            } else {
-                changed.append(file)
-            }
-        }
+        // Dernière version lue de chaque note encore présente dans le dossier.
+        let paths = Set(files.map(\.path))
+        var notes = Dictionary(known.filter { paths.contains($0.path) }.map { ($0.path, $0) }) { first, _ in first }
+        let changed = files.filter { notes[$0.path]?.size != $0.size || notes[$0.path]?.modified != $0.modified }
         if !changed.isEmpty || notes.count != known.count || !isCurrent {
             // Enregistré au fur et à mesure : une indexation interrompue reprend où elle s’était arrêtée.
-            defer { store(ReelIndex(folder: folderPath, model: model, notes: notes.sorted { $0.path < $1.path })) }
+            func save() { store(ReelIndex(folder: folderPath, model: model, notes: notes.values.sorted { $0.path < $1.path })) }
+            defer { save() }
+            // Un passage inchangé garde son vecteur, même si sa note a été réexportée, renommée ou complétée.
+            var vectors = await Task.detached(priority: .userInitiated) {
+                Dictionary(known.flatMap { note in
+                    note.passages.filter { !$0.vector.isEmpty }.map { (ReelFolder.searchableText($0, of: note), $0.vector) }
+                }) { first, _ in first }
+            }.value
             for start in stride(from: 0, to: changed.count, by: 8) {
                 try Task.checkCancellation()
-                if start > 0, start.isMultiple(of: 80) {
-                    store(ReelIndex(folder: folderPath, model: model, notes: notes))
-                }
+                if start > 0, start.isMultiple(of: 80) { save() }
                 status = .indexing(done: start, total: changed.count)
                 let batch = Array(changed[start..<min(start + 8, changed.count)])
                 var read = await Task.detached(priority: .userInitiated) {
                     batch.compactMap { ReelFolder.read($0, in: folder) }
                 }.value
-                let vectors = try await Self.vectors(
-                    for: read.flatMap { note in note.passages.map { ReelFolder.searchableText($0, of: note) } },
-                    embed: embed
-                )
-                var next = 0
+                let texts = read.flatMap { note in note.passages.map { ReelFolder.searchableText($0, of: note) } }.filter { vectors[$0] == nil }
+                for (text, vector) in zip(texts, try await Self.vectors(for: texts, embed: embed)) { vectors[text] = ReelVector.pack(vector) }
                 for note in read.indices {
                     for passage in read[note].passages.indices {
-                        read[note].passages[passage].vector = ReelVector.pack(vectors[next])
-                        next += 1
+                        read[note].passages[passage].vector = vectors[ReelFolder.searchableText(read[note].passages[passage], of: read[note])] ?? Data()
                     }
                 }
-                notes.append(contentsOf: read)
+                for file in batch { notes[file.path] = nil }
+                for note in read { notes[note.path] = note }
             }
         }
         try Task.checkCancellation()

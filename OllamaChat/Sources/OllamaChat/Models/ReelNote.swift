@@ -23,12 +23,10 @@ enum InstagramLink {
 
     /// Liens distincts du texte, dans l’ordre, sans leurs paramètres de suivi (« ?igsh=… »).
     static func all(in text: String) -> [String] {
-        var links: [String] = []
-        for match in text.matches(ofRegex: regex) {
-            let link = match.contains("://") ? match : "https://" + match
-            if !links.contains(where: { identity($0) == identity(link) }) { links.append(link) }
-        }
-        return links
+        var known: Set<String> = []
+        return text.matches(ofRegex: regex)
+            .map { $0.contains("://") ? $0 : "https://" + $0 }
+            .filter { known.insert(identity($0)).inserted }
     }
 
     /// Code du réel : deux adresses du même réel ne diffèrent parfois que par le compte ou la barre finale.
@@ -308,9 +306,9 @@ enum ReelNoteParser {
     /// un trait ou quelques lignes annoncent le lien : la façon dont le premier est annoncé sert de modèle.
     private static func split(_ lines: [String]) -> [ReelNote.Section] {
         var links: [(link: String, line: Int)] = []
+        var known: Set<String> = []
         for (number, line) in lines.enumerated() {
-            for link in InstagramLink.all(in: line)
-            where !links.contains(where: { InstagramLink.identity($0.link) == InstagramLink.identity(link) }) {
+            for link in InstagramLink.all(in: line) where known.insert(InstagramLink.identity(link)).inserted {
                 links.append((link, number))
             }
         }
@@ -353,6 +351,7 @@ enum ReelNoteParser {
             let heading = heading(in: range)
             starts.append((position == 0 ? 0 : heading?.line ?? separators.last(where: range.contains) ?? block(of: link.line, in: range), heading))
         }
+        let details = Set(headings.filter { $0.isRubric || counts[$0.name] != 1 }.map(\.line))
         return links.enumerated().compactMap { position, link in
             let start = starts[position].line
             // Plusieurs liens sur une même ligne : elle vaut pour chacun d’eux.
@@ -360,7 +359,6 @@ enum ReelNoteParser {
             let text = plainText(lines[part].joined(separator: "\n"))
             // Sans titre, ou avec un titre comme « Réel 1 », la ligne du lien dit souvent de quoi il s’agit.
             let heading = starts[position].heading.map { plainText(lines[$0.line]) }
-            let details = headings.filter { $0.isRubric || counts[$0.name] != 1 }.map(\.line)
             let title = heading.flatMap { isGeneric($0) ? nil : $0 }
                 ?? shortTitle(from: plainText(lines[link.line]))
                 ?? shortTitle(from: plainText(part.filter { !details.contains($0) }.map { lines[$0] }.joined(separator: "\n")))
