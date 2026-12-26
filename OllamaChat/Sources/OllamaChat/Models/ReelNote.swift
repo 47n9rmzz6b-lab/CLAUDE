@@ -63,10 +63,17 @@ enum ReelNoteParser {
         "id", "cssclass", "cssclasses", "alias", "aliases", "position", "publish",
         "thumbnail", "thumbnail_url", "miniature", "cover", "image", "banner", "icon",
     ]
-    /// Titres de rubriques, qui ne disent pas de quoi parle la note.
-    private static let genericHeadings: Set<String> = [
-        "légende", "description", "transcription", "texte", "contenu", "résumé", "notes", "note", "lien", "liens",
-        "réel", "reel", "commentaires", "métadonnées", "caption", "transcript", "summary", "content", "link", "metadata",
+    /// Propriétés ou rubriques qui contiennent le texte du réel.
+    private static let captionKeys: Set<String> = [
+        "légende", "legende", "caption", "description", "résumé", "resume", "summary", "texte", "text", "transcription", "transcript",
+    ]
+    /// Mots des titres de rubriques, qui ne disent pas de quoi parle la note.
+    private static let rubrics = captionKeys.union([
+        "titre", "title", "contenu", "content", "note", "notes", "lien", "liens", "link", "links", "source", "url", "tags",
+        "commentaire", "commentaires", "comments", "métadonnées", "metadata", "infos", "informations", "détails", "details",
+    ])
+    private static let smallWords: Set<String> = [
+        "de", "du", "des", "le", "la", "les", "et", "the", "of", "and", "réel", "réels", "reel", "reels", "vidéo", "video", "instagram", "insta",
     ]
     /// Au-delà, une propriété est un vrai texte (légende, transcription) et rejoint celui de la note.
     private static let longValue = 200
@@ -89,7 +96,7 @@ enum ReelNoteParser {
         let headings = body.indices.filter { body[$0].hasPrefix("# ") }
         if headings.count == 1, let line = headings.first {
             let heading = plainText(body[line])
-            if title.isEmpty, !genericHeadings.contains(heading.lowercased()) { title = heading }
+            if title.isEmpty, !isGeneric(heading) { title = heading }
             if heading == title, InstagramLink.all(in: body[line]).isEmpty { body.remove(at: line) }
         }
         if title.count > longTitle {
@@ -124,7 +131,10 @@ enum ReelNoteParser {
         }
         if title.isEmpty {
             title = (fileName as NSString).deletingPathExtension
-            if sections.count == 1, isCode(title) { title = shortTitle(from: sections[0].text) ?? title }
+            if sections.count == 1, isCode(title) {
+                let captions = properties.filter { captionKeys.contains($0.key) }.map { plainText($0.text) }
+                title = ([sections[0].text] + captions).lazy.compactMap(shortTitle).first ?? title
+            }
         }
         return ReelNote(title: title, details: details, sections: sections)
     }
@@ -142,17 +152,31 @@ enum ReelNoteParser {
         return !hasWord || (name.contains { $0.isNumber } && !name.contains { $0.isWhitespace })
     }
 
-    /// « Compte : @compte », « Date : 12/03/2025 ».
-    private static let shortLabel = NSRegularExpression(constant: #"^[\p{L} ]{1,20}:[ \t]*\S+$"#)
+    /// « Légende », « 📝 Résumé », « Transcription de la vidéo ».
+    private static func isRubric(_ text: String) -> Bool {
+        let words = text.lowercased().split { !$0.isLetter }.map(String.init).filter { !smallWords.contains($0) }
+        return !words.isEmpty && words.allSatisfy(rubrics.contains)
+    }
+
+    /// Rubrique, date, compte, mots-clés ou simple annonce (« Réel 1 ») : rien qui dise de quoi parle le réel.
+    private static func isGeneric(_ text: String) -> Bool {
+        let words = text.split(separator: " ").filter { !$0.hasPrefix("@") && !$0.hasPrefix("#") }.joined(separator: " ")
+        return isRubric(words) || !words.replacing(regex: linkWord, with: "").contains { $0.isLetter }
+    }
+
+    private static let listNumber = NSRegularExpression(constant: #"^\s*\d+[.)]\s+"#)
+    /// « Compte : @compte », « Date : 12/03/2025 », ou ligne de tableau « Auteur · @compte ».
+    private static let shortLabel = NSRegularExpression(constant: #"^[\p{L} ]{1,20}[:·][ \t]*\S+$"#)
 
     /// Première ligne du texte qui dit de quoi il parle, raccourcie pour servir de titre.
     private static func shortTitle(from text: String) -> String? {
-        let lines = text.split(whereSeparator: \.isNewline)
-            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " \t-*•:·")) }
-        let first = lines.first { line in
-            !line.isEmpty && !genericHeadings.contains(line.lowercased()) && line.matches(ofRegex: shortLabel).isEmpty
+        let lines = text.split(whereSeparator: \.isNewline).map { line in
+            var line = String(line).replacing(regex: listNumber, with: "")
+            // « Légende : Le tram de Lisbonne » : le titre vient après la rubrique.
+            if let colon = line.firstIndex(of: ":"), isRubric(String(line[..<colon])) { line = String(line[line.index(after: colon)...]) }
+            return line.trimmingCharacters(in: CharacterSet(charactersIn: " \t-*•:·"))
         }
-        guard let line = first else { return nil }
+        guard let line = lines.first(where: { !isGeneric($0) && $0.matches(ofRegex: shortLabel).isEmpty }) else { return nil }
         guard line.count > 60 else { return line }
         let words = line.prefix(60).split(separator: " ").dropLast()
         return (words.isEmpty ? String(line.prefix(60)) : words.joined(separator: " ")) + "…"
@@ -271,52 +295,114 @@ enum ReelNoteParser {
 
     // MARK: - Note qui regroupe plusieurs réels
 
-    /// Chaque nouveau lien ouvre une partie, à partir du titre qui l’annonce ; ce qui suit lui appartient.
-    /// Sans titres, une note qui finit par un lien seul place le texte de chaque réel avant son lien.
+    private struct Heading {
+        var line: Int
+        /// De 1 à 6 ; un encadré vient après.
+        var level: Int
+        /// Mots du titre, pour reconnaître ceux qui se répètent.
+        var name: String
+        var isRubric: Bool
+    }
+
+    /// Chaque nouveau lien ouvre une partie, et ce qui suit lui appartient. Elle commence plus haut si un titre,
+    /// un trait ou quelques lignes annoncent le lien : la façon dont le premier est annoncé sert de modèle.
     private static func split(_ lines: [String]) -> [ReelNote.Section] {
-        let lastLine = lines.last { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? ""
-        let textComesFirst = !InstagramLink.all(in: lastLine).isEmpty && plainText(lastLine).isEmpty
-        var starts: [(line: Int, link: String, linkLine: Int)] = []
-        var previousLinkLine = -1
+        var links: [(link: String, line: Int)] = []
         for (number, line) in lines.enumerated() {
             for link in InstagramLink.all(in: line)
-            where !starts.contains(where: { InstagramLink.identity($0.link) == InstagramLink.identity(link) }) {
-                let start = starts.isEmpty ? 0 : heading(before: number, after: previousLinkLine, in: lines)
-                    ?? (textComesFirst ? min(previousLinkLine + 1, number) : number)
-                starts.append((start, link, number))
-                previousLinkLine = number
+            where !links.contains(where: { InstagramLink.identity($0.link) == InstagramLink.identity(link) }) {
+                links.append((link, number))
             }
         }
-        return starts.enumerated().compactMap { position, start in
-            let end = position + 1 < starts.count ? starts[position + 1].line : lines.count
+        guard let first = links.first?.line, let last = links.last?.line else { return [] }
+
+        let headings = headings(in: lines)
+        let counts = Dictionary(headings.map { ($0.name, 1) }, uniquingKeysWith: +)
+        let titles = headings.filter { !$0.isRubric }
+        let opening = titles.filter { $0.line < first }
+        // Des titres après chaque lien, même le dernier : ils détaillent les réels, sans les annoncer.
+        let titlesFollowLinks = opening.isEmpty && titles.contains { $0.line > last }
+        // À défaut, la rubrique qui ouvre le premier réel ouvre aussi les suivants.
+        let opener = headings.first { $0.line < first }?.name
+        let separators = separators(in: lines)
+        let lastLine = lines.last { !isBlank($0) } ?? ""
+        let textComesFirst = !InstagramLink.all(in: lastLine).isEmpty && plainText(lastLine).isEmpty
+
+        /// Titre qui annonce un lien : le plus important, de préférence un qui ne revient pas (« Points clés »).
+        func heading(in range: Range<Int>) -> Heading? {
+            if range.upperBound == first { return opening.last { counts[$0.name] == 1 } ?? opening.last }
+            let near = headings.filter { range.contains($0.line) }
+            let titles = near.filter { !$0.isRubric && !titlesFollowLinks && $0.level <= opening.last?.level ?? 6 }.reversed()
+            return titles.filter { counts[$0.name] == 1 }.min { $0.level < $1.level }
+                ?? titles.min { $0.level < $1.level }
+                ?? near.last { $0.name == opener }
+        }
+        /// Sans titre ni trait : la ligne du lien, ou celles qui la précèdent dans son bloc ou dans sa liste.
+        func block(of line: Int, in range: Range<Int>) -> Int {
+            if textComesFirst { return range.lowerBound }
+            guard first > 0, !isBlank(lines[first - 1]) else { return line }
+            let indent = indentation(lines[line])
+            if indent > 0 { return range.last { !isBlank(lines[$0]) && indentation(lines[$0]) < indent } ?? line }
+            return range.last { isBlank(lines[$0]) }.map { $0 + 1 } ?? line
+        }
+
+        var starts: [(line: Int, heading: Heading?)] = []
+        for (position, link) in links.enumerated() {
+            let previous = position == 0 ? -1 : links[position - 1].line
+            let range = min(previous + 1, link.line)..<link.line
+            let heading = heading(in: range)
+            starts.append((position == 0 ? 0 : heading?.line ?? separators.last(where: range.contains) ?? block(of: link.line, in: range), heading))
+        }
+        return links.enumerated().compactMap { position, link in
+            let start = starts[position].line
             // Plusieurs liens sur une même ligne : elle vaut pour chacun d’eux.
-            let part = lines[start.line..<max(end, start.line + 1)]
-            let text = plainText(part.joined(separator: "\n"))
+            let part = start..<max(position + 1 < starts.count ? starts[position + 1].line : lines.count, start + 1)
+            let text = plainText(lines[part].joined(separator: "\n"))
             // Sans titre, ou avec un titre comme « Réel 1 », la ligne du lien dit souvent de quoi il s’agit.
-            let heading = part.firstIndex { headingLevel($0) != nil }
-            let title = heading.map { plainText(lines[$0]) }.flatMap { isLinkLabel($0) ? nil : $0 }
-                ?? shortTitle(from: plainText(lines[start.linkLine]))
-                ?? shortTitle(from: plainText(part[((heading ?? part.startIndex - 1) + 1)...].joined(separator: "\n")))
-                ?? heading.map { plainText(lines[$0]) }
-            return text.isEmpty ? nil : ReelNote.Section(title: title, text: text, link: start.link)
+            let heading = starts[position].heading.map { plainText(lines[$0.line]) }
+            let details = headings.filter { $0.isRubric || counts[$0.name] != 1 }.map(\.line)
+            let title = heading.flatMap { isGeneric($0) ? nil : $0 }
+                ?? shortTitle(from: plainText(lines[link.line]))
+                ?? shortTitle(from: plainText(part.filter { !details.contains($0) }.map { lines[$0] }.joined(separator: "\n")))
+                ?? heading
+            return text.isEmpty ? nil : ReelNote.Section(title: title, text: text, link: link.link)
         }
     }
 
-    /// Titre le plus important entre le lien précédent et celui-ci.
-    private static func heading(before number: Int, after previous: Int, in lines: [String]) -> Int? {
-        var best: (line: Int, level: Int)?
-        for line in (previous + 1)..<max(number, previous + 1) {
-            guard let level = headingLevel(lines[line]) else { continue }
-            if best == nil || level <= best!.level { best = (line, level) }
+    /// Encadré d’Obsidian avec un titre : « > [!tip]- Étirer ses mollets ».
+    private static let callout = NSRegularExpression(constant: #"^[ \t]*>[ \t]*\[![^\]]+\][+-]?[ \t]+\S"#)
+
+    /// Titres de la note. Un encadré en est un s’il contient un lien.
+    private static func headings(in lines: [String]) -> [Heading] {
+        lines.indices.compactMap { number in
+            let line = lines[number]
+            var level = line.prefix { $0 == "#" }.count
+            if !(1...6).contains(level) || line.dropFirst(level).first != " " {
+                guard line.contains("[!"), !line.matches(ofRegex: callout).isEmpty else { return nil }
+                let box = lines[number...].prefix { $0.trimmingCharacters(in: .whitespaces).hasPrefix(">") }
+                guard !InstagramLink.all(in: box.joined(separator: "\n")).isEmpty else { return nil }
+                level = 7
+            }
+            let text = plainText(line)
+            let name = (text.isEmpty ? line : text).lowercased().split { !$0.isLetter && !$0.isNumber }.joined(separator: " ")
+            return Heading(line: number, level: level, name: name, isRubric: isRubric(name))
         }
-        return best?.line
     }
 
-    private static func headingLevel(_ line: String) -> Int? {
-        let level = line.prefix { $0 == "#" }.count
-        guard (1...6).contains(level), line.dropFirst(level).first == " " else { return nil }
-        return level
+    /// Traits (« --- ») entre les réels : ils comptent si chaque morceau contient un seul lien.
+    private static func separators(in lines: [String]) -> [Int] {
+        func isRule(_ line: String) -> Bool {
+            let line = line.trimmingCharacters(in: .whitespaces)
+            return line.count >= 3 && ["-", "*", "_"].contains { mark in line.allSatisfy { $0 == mark } }
+        }
+        let pieces = lines.split(whereSeparator: isRule).filter { !$0.allSatisfy(isBlank) }
+        guard pieces.allSatisfy({ InstagramLink.all(in: $0.joined(separator: "\n")).count == 1 }) else { return [] }
+        return lines.indices.filter { isRule(lines[$0]) }
     }
+
+    private static func isBlank(_ line: String) -> Bool { line.allSatisfy(\.isWhitespace) }
+
+    private static func indentation(_ line: String) -> Int { line.prefix(while: \.isWhitespace).count }
 
     // MARK: - Texte lisible
 
@@ -334,21 +420,16 @@ enum ReelNoteParser {
     /// Ligne d’un tableau Markdown réduite au contenu de ses cases ; les autres lignes ne changent pas.
     private static func tableRow(_ line: String) -> String {
         let row = line.trimmingCharacters(in: .whitespaces)
-        guard row.count > 1, row.hasPrefix("|"), row.hasSuffix("|") else { return line }
+        guard row.count > 1, row.hasSuffix("|") else { return line }
         return row.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private static let replacements = patterns.map { (NSRegularExpression(constant: $0.0), $0.1) }
 
     /// Mots qui ne font qu’annoncer un lien : « Voir sur Instagram », « Lien du réel : ».
-    private static let linkWords = #"\b(?:voir|liens?|links?|ouvrir|open|regarder|watch|view|original|source|url|le|la|the|on|sur|du|vers|réels?|reels?|vidéo|video|post|cette|this|publication|ici|here|instagram|insta)\b"#
+    private static let linkWords = #"\b(?:voir|liens?|links?|ouvrir|open|regarder|watch|view|original|source|url|le|la|the|on|sur|du|vers|réels?|reels?|vidéo|video|post|fiche|cette|this|publication|ici|here|instagram|insta)\b"#
 
     private static let linkWord = NSRegularExpression(constant: linkWords)
-
-    /// « Réel 1 », « Vidéo » : rien qui dise de quoi il s’agit.
-    private static func isLinkLabel(_ title: String) -> Bool {
-        !title.replacing(regex: linkWord, with: "").contains { $0.isLetter }
-    }
 
     private static let patterns: [(String, String)] = [
         // Commentaires et blocs de requêtes.
@@ -364,6 +445,7 @@ enum ReelNoteParser {
         (#"\[\[(?:[^\]|]*\|)?([^\]|]*)\]\]"#, "$1"),
         (#"\[(?:[^\p{L}\]]|"# + linkWords + #")+\]\([^)]*instagr[^)]*\)"#, ""),
         (#"\[([^\]]*)\]\([^)]*\)"#, "$1"),
+        (#"<?https?://[^\s>)]*(?:cdninstagram|fbcdn)\.[^\s>)]*>?"#, ""),
         ("<?" + InstagramLink.pattern + #"(?:(?:[?#]|(?:embed|c|media|comments|liked_by)\b)[^\s<>)"]*)?>?"#, ""),
         (#"<?(?:https?://)?(?:www\.)?instagram\.com/([A-Za-z0-9_.]+)/?(?:\?[^\s>)]*)?(?=[\s>)]|$)>?"#, "@$1"),
         (#"<?(?:https?://)?(?:www\.)?instagram\.com[^\s>)]*>?"#, ""),
@@ -376,7 +458,8 @@ enum ReelNoteParser {
         (#"(?m)[ \t]\^[\w-]+$"#, ""),
         // Signes protégés pour ne pas être pris pour de la mise en forme : « \# », « 1\. ».
         (#"\\([\\`*{}\[\]()#+.!|<>~-])"#, "$1"),
-        // Lignes sans contenu : traits, tirets seuls, « Lien : » dont l’adresse a été retirée.
+        // « Titre - », dont le lien a été retiré, et lignes sans contenu : traits, tirets seuls, « Lien : ».
+        (#"(?m)[ \t]+[-–—→][ \t]*$"#, ""),
         (#"(?m)^(?:[^\p{L}\p{N}\n]|"# + linkWords + ")+$", ""),
         (#"\n{3,}"#, "\n\n"),
     ]

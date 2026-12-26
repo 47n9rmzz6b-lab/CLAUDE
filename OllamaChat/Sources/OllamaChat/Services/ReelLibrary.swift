@@ -225,7 +225,12 @@ enum ReelSearch {
         }
 
         // Passages regroupés par réel : une page qui les liste et la note d’un réel portent le même lien.
-        var groups: [(key: String, positions: [Int])] = []
+        let keys = candidates.map { note, passage in passage.link.map(InstagramLink.identity) ?? "\(note.path)#\(passage.title ?? "")" }
+        var ownNotes: [String: (path: String, length: Int)] = [:]
+        for (key, (note, passage)) in zip(keys, candidates) where passage.text.utf8.count > ownNotes[key]?.length ?? -1 {
+            ownNotes[key] = (note.path, passage.text.utf8.count)
+        }
+        var groups: [(key: String, positions: [Int], score: Double)] = []
         var length = 0
         let ranking = candidates.indices.filter { scores[$0] > 0 }.sorted { scores[$0] > scores[$1] }
         guard let topScore = ranking.first.map({ scores[$0] }) else { return [] }
@@ -233,26 +238,38 @@ enum ReelSearch {
         let minimum = queries.contains { !$0.vector.isEmpty } ? weakMatch : 0
         for position in ranking {
             if groups.count >= usualNotes, scores[position] < max(topScore - maxGapToBest, minimum) { break }
-            let (note, passage) = candidates[position]
-            let key = passage.link.map(InstagramLink.identity) ?? "\(note.path)#\(passage.title ?? "")"
-            let known = groups.firstIndex { $0.key == key }
-            if known == nil, groups.count == maxNotes { continue }
-            if let known, groups[known].positions.count == maxPassagesPerNote { continue }
-            let added = known == nil ? ReelFolder.searchableText(passage, of: note).count : passage.text.count
-            guard length + added <= characterBudget || groups.isEmpty else { break }
-            length += added
-            if let known { groups[known].positions.append(position) } else { groups.append((key, [position])) }
+            let key = keys[position]
+            if let known = groups.firstIndex(where: { $0.key == key }) {
+                let added = candidates[position].passage.text.count
+                if groups[known].positions.count == maxPassagesPerNote || groups[known].positions.contains(position) { continue }
+                guard length + added <= characterBudget else { break }
+                length += added
+                groups[known].positions.append(position)
+            } else if groups.count < maxNotes {
+                // Le titre d’un réel dans une liste peut être plus proche de la question que sa note : elle l’accompagne.
+                let own = ranking.first { keys[$0] == key && candidates[$0].note.path == ownNotes[key]?.path } ?? position
+                let positions = own == position ? [position] : [own, position]
+                let added = ReelFolder.searchableText(candidates[own].passage, of: candidates[own].note).count
+                    + positions.dropFirst().reduce(0) { $0 + candidates[$1].passage.text.count }
+                guard length + added <= characterBudget || groups.isEmpty else { break }
+                length += added
+                groups.append((key, positions, scores[position]))
+            }
         }
         return groups.enumerated().map { rank, group in
-            // Le meilleur passage donne le titre ; les extraits reprennent l’ordre de la note.
-            let best = candidates[group.positions[0]]
+            // La note du réel donne le titre ; les extraits reprennent son ordre, sans les passages qui ne font que le répéter.
+            let (note, passage) = candidates[group.positions[0]]
+            let title = passage.title ?? note.title
+            let titleWords = Set(DocumentService.terms(title))
             return ReelHit(
                 tag: "R\(rank + 1)",
-                title: best.passage.title ?? best.note.title,
-                link: best.passage.link,
-                details: best.note.details,
-                text: group.positions.sorted().map { candidates[$0].passage.text }.filter { !$0.isEmpty }.joined(separator: "\n[…]\n"),
-                score: scores[group.positions[0]]
+                title: title,
+                link: passage.link,
+                details: note.details,
+                text: group.positions.sorted().map { candidates[$0].passage.text }
+                    .filter { !titleWords.isSuperset(of: DocumentService.terms($0)) }
+                    .joined(separator: "\n[…]\n"),
+                score: group.score
             )
         }
     }
@@ -345,8 +362,8 @@ final class ReelLibrary {
     static let indexModel = "bge-m3"
     static let answerModel = "qwen3.5:9b"
     static let downloadSizes = [indexModel: "1,2 Go", answerModel: "6,6 Go"]
-    /// Mémoire vive que prend `answerModel` une fois chargé (mesurée), pour prévenir avant de le télécharger.
-    static let answerModelMemory: Int64 = 6_450_000_000
+    /// Mémoire vive qu’Ollama demande sur un Mac pour charger `answerModel` (7,1 Gio), pour prévenir avant le téléchargement.
+    static let answerModelMemory: Int64 = 7_620_000_000
     /// Sauf si le profil de réponse ou les réglages en fixent une autre.
     static let temperature = 0.3
 

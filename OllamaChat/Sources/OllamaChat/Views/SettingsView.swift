@@ -24,6 +24,24 @@ struct SettingsView: View {
     }
 }
 
+/// Explication sous une section, alignée sur le reste : dans un formulaire, macOS la colle à droite.
+private struct SectionNote: View {
+    let text: LocalizedStringKey
+
+    init(_ text: LocalizedStringKey) {
+        self.text = text
+    }
+
+    var body: some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 10)
+    }
+}
+
 // MARK: - Général
 
 private struct GeneralSettings: View {
@@ -52,9 +70,7 @@ private struct GeneralSettings: View {
             } header: {
                 Text("Serveur Ollama")
             } footer: {
-                Text("Par défaut, Ollama écoute sur http://localhost:11434. Indiquez une autre adresse pour utiliser Ollama sur une autre machine (lancé avec OLLAMA_HOST=0.0.0.0).")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SectionNote("Par défaut, Ollama écoute sur http://localhost:11434. Indiquez une autre adresse pour utiliser Ollama sur une autre machine (lancé avec OLLAMA_HOST=0.0.0.0).")
             }
 
             Section {
@@ -71,9 +87,7 @@ private struct GeneralSettings: View {
             } header: {
                 Text("Saisie rapide")
             } footer: {
-                Text("Depuis n’importe quelle application, le raccourci ouvre un champ pour poser une question sans quitter ce que vous faites. L’app Claude utilise aussi ⌥ Espace : choisissez un autre raccourci si vous avez les deux.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SectionNote("Depuis n’importe quelle application, le raccourci ouvre un champ pour poser une question sans quitter ce que vous faites. L’app Claude utilise aussi ⌥ Espace : choisissez un autre raccourci si vous avez les deux.")
             }
 
             Section("Conversations") {
@@ -134,9 +148,7 @@ private struct GenerationSettings: View {
             } header: {
                 Text("Mémoire de travail")
             } footer: {
-                Text("Nombre de jetons que le modèle garde en tête (conversation, instructions, documents). Au-delà, Ollama oublie le début sans prévenir ; plus grand, il consomme davantage de mémoire. Avec la recherche web ou des documents, l’app l’agrandit d’elle-même si besoin, jusqu’à 16 384 jetons.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SectionNote("Nombre de jetons que le modèle garde en tête (conversation, instructions, documents). Au-delà, Ollama oublie le début sans prévenir ; plus grand, il consomme davantage de mémoire. Avec la recherche web ou des documents, l’app l’agrandit d’elle-même si besoin, jusqu’à 16 384 jetons.")
             }
 
             Section {
@@ -151,9 +163,7 @@ private struct GenerationSettings: View {
             } header: {
                 Text("Mémoire vive (RAM)")
             } footer: {
-                Text("Après une réponse, le modèle occupe encore plusieurs Go. Une durée courte les rend plus vite à vos autres apps ; la question suivante demande alors quelques secondes de chargement. Pour les libérer tout de suite, cliquez sur « Libérer » en bas de la barre latérale.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SectionNote("Après une réponse, le modèle occupe encore plusieurs Go. Une durée courte les rend plus vite à vos autres apps ; la question suivante demande alors quelques secondes de chargement. Pour les libérer tout de suite, cliquez sur « Libérer » en bas de la barre latérale.")
             }
 
             Section {
@@ -171,9 +181,7 @@ private struct GenerationSettings: View {
             } header: {
                 Text("Température")
             } footer: {
-                Text("Chaque profil de réponse (Rigoureux, Code, Créatif…) règle sa propre température. Activez cette option pour imposer la même à tous.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SectionNote("Chaque profil de réponse (Rigoureux, Code, Créatif…) règle sa propre température. Activez cette option pour imposer la même à tous.")
             }
 
             Section("Profils de réponse") {
@@ -210,9 +218,7 @@ private struct PersonalizationSettings: View {
             } header: {
                 Text("À propos de moi")
             } footer: {
-                Text("Ce que le modèle doit savoir de vous : prénom, métier, niveau, équipement… Par exemple « Je m’appelle Anka, je suis développeuse, j’ai un Mac mini M4 ».")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SectionNote("Ce que le modèle doit savoir de vous : prénom, métier, niveau, équipement… Par exemple « Je m’appelle Anka, je suis développeuse, j’ai un Mac mini M4 ».")
             }
             Section {
                 TextEditor(text: $responseStyle)
@@ -221,9 +227,7 @@ private struct PersonalizationSettings: View {
             } header: {
                 Text("Comment me répondre")
             } footer: {
-                Text("Vos préférences de style, envoyées dans chaque conversation. Par exemple « Réponds en français, de façon concise, avec des exemples concrets ».")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SectionNote("Vos préférences de style, envoyées dans chaque conversation. Par exemple « Réponds en français, de façon concise, avec des exemples concrets ».")
             }
         }
         .formStyle(.grouped)
@@ -246,9 +250,7 @@ private struct MemorySettings: View {
                 Toggle("Retenir automatiquement les informations utiles", isOn: $autoExtract)
                     .disabled(!memoryEnabled)
             } footer: {
-                Text("Dites « Retiens que… » ou « Oublie… » dans une conversation, ou laissez le modèle relever lui-même ce qui mérite d’être retenu. Tout reste sur ce Mac.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SectionNote("Dites « Retiens que… » ou « Oublie… » dans une conversation, ou laissez le modèle relever lui-même ce qui mérite d’être retenu. Tout reste sur ce Mac.")
             }
 
             Section("Souvenirs (\(store.memory.memories.count))") {
@@ -338,9 +340,7 @@ private struct WebSearchSettings: View {
             } header: {
                 Text("Recherche sur Internet")
             } footer: {
-                Text("Activez le globe dans la zone de saisie pour autoriser le modèle à chercher. Les modèles qui gèrent les outils (qwen3, gpt-oss, llama3.1…) cherchent eux-mêmes ; pour les autres, l’app cherche avant de poser la question. Les requêtes quittent votre Mac et passent par le service choisi.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SectionNote("Activez le globe dans la zone de saisie pour autoriser le modèle à chercher. Les modèles qui gèrent les outils (qwen3, gpt-oss, llama3.1…) cherchent eux-mêmes ; pour les autres, l’app cherche avant de poser la question. Les requêtes quittent votre Mac et passent par le service choisi.")
             }
         }
         .formStyle(.grouped)
@@ -399,9 +399,7 @@ private struct DocumentSettings: View {
             } header: {
                 Text("Réponses à partir de vos documents")
             } footer: {
-                Text("Joignez des PDF, textes, Markdown ou documents Word avec le trombone, ou glissez-les dans la fenêtre. Les documents courts sont donnés en entier au modèle ; pour les longs, l’app retrouve les passages utiles à chaque question. Un modèle d’indexation (embeddinggemma, nomic-embed-text…) donne de meilleurs résultats que la recherche par mots-clés.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SectionNote("Joignez des PDF, textes, Markdown ou documents Word avec le trombone, ou glissez-les dans la fenêtre. Les documents courts sont donnés en entier au modèle ; pour les longs, l’app retrouve les passages utiles à chaque question. Un modèle d’indexation (embeddinggemma, nomic-embed-text…) donne de meilleurs résultats que la recherche par mots-clés.")
             }
         }
         .formStyle(.grouped)
@@ -440,9 +438,7 @@ private struct ReelsSettings: View {
             } header: {
                 Text("Notes de vos réels")
             } footer: {
-                Text("Vos notes Markdown sont lues, jamais modifiées ni supprimées. « Oublier ce dossier » n’efface que l’index de l’app. Les notes nouvelles ou modifiées sont relues à chaque question.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SectionNote("Vos notes Markdown sont lues, jamais modifiées ni supprimées. « Oublier ce dossier » n’efface que l’index de l’app. Les notes nouvelles ou modifiées sont relues à chaque question.")
             }
             Section {
                 LabeledContent("Retrouver les notes", value: ReelLibrary.indexModel)
@@ -450,9 +446,7 @@ private struct ReelsSettings: View {
             } header: {
                 Text("Modèles")
             } footer: {
-                Text("Tout reste sur ce Mac : la recherche web est coupée dans ce mode, et l’app refuse de répondre si Ollama tourne sur une autre machine. Activez le mode avec le bouton « Mes réels » de la zone de saisie.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SectionNote("Tout reste sur ce Mac : la recherche web est coupée dans ce mode, et l’app refuse de répondre si Ollama tourne sur une autre machine. Activez le mode avec le bouton « Mes réels » de la zone de saisie.")
             }
         }
         .formStyle(.grouped)
@@ -499,9 +493,7 @@ private struct DictationSettings: View {
             } header: {
                 Text("Dictée")
             } footer: {
-                Text("Cliquez sur le micro de la zone de saisie et parlez : le texte s’écrit au fur et à mesure. La reconnaissance se fait sur ce Mac quand la langue le permet ; sinon, elle passe par les serveurs d’Apple. macOS demande l’accès au micro la première fois.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SectionNote("Cliquez sur le micro de la zone de saisie et parlez : le texte s’écrit au fur et à mesure. La reconnaissance se fait sur ce Mac quand la langue le permet ; sinon, elle passe par les serveurs d’Apple. macOS demande l’accès au micro la première fois.")
             }
         }
         .formStyle(.grouped)

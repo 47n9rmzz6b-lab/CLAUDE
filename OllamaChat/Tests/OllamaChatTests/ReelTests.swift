@@ -187,6 +187,35 @@ final class ReelNoteTests: XCTestCase {
         XCTAssertEqual(group.sections.map(\.title), ["Un pot de yaourt sert de mesure.", "Trois planches et une équerre."])
     }
 
+    /// Fiche d’un réel au nom de code : le titre vient de son texte, sans l’étiquette qui le précède.
+    func testTitleOfNoteNamedByCode() {
+        let sheet = """
+        # 📌 Fiche réel
+
+        | Champ | Valeur |
+        |---|---|
+        | Auteur | @lina |
+        | Lien | [Ouvrir le réel](https://www.instagram.com/reel/AAA111/) |
+
+        ## 📝 Résumé
+        Le tram de Lisbonne, tôt le matin.
+        """
+        let caption = """
+        ---
+        permalink: https://www.instagram.com/reel/AAA111/
+        username: lina
+        caption: "Le tram de Lisbonne, tôt le matin."
+        ---
+        """
+        for text in [sheet, caption, "Légende : Le tram de Lisbonne, tôt le matin.\nhttps://www.instagram.com/reel/AAA111/"] {
+            let note = ReelNoteParser.parse(text, fileName: "DAbc-1x_9.md")
+            XCTAssertEqual(note.title, "Le tram de Lisbonne, tôt le matin.")
+            XCTAssertEqual(note.sections.map(\.link), ["https://www.instagram.com/reel/AAA111/"])
+            XCTAssertFalse(note.sections[0].text.contains("|"), note.sections[0].text)
+        }
+        XCTAssertEqual(ReelNoteParser.plainText("| Auteur | @lina |"), "Auteur · @lina")
+    }
+
     func testTableOfReels() {
         let note = ReelNoteParser.parse("""
         | Réel | Lien |
@@ -208,6 +237,115 @@ final class ReelNoteTests: XCTestCase {
         XCTAssertEqual(note.sections, [.init(
             text: "L’astuce : un pot sert de mesure, dit @chef_lina.\nFour si T < 200.", link: "https://www.instagram.com/reel/A_b-1/"
         )])
+    }
+
+    /// Une même note peut présenter ses réels de bien des façons : chaque texte doit garder son lien.
+    func testEveryLayoutKeepsTextWithItsLink() {
+        let link1 = "https://www.instagram.com/reel/AAA111/", link2 = "https://www.instagram.com/reel/BBB222/"
+        let text1 = "Le tram de Lisbonne, tôt le matin.", text2 = "Le Colisée, sans file d’attente."
+        /// Même présentation pour les deux réels : « $T » est le texte, « $L » le lien, « $N » le numéro.
+        func note(_ layout: String, between: String = "\n\n") -> String {
+            [(link1, text1), (link2, text2)].enumerated().map { number, reel in
+                layout.replacingOccurrences(of: "$T", with: reel.1)
+                    .replacingOccurrences(of: "$L", with: reel.0)
+                    .replacingOccurrences(of: "$N", with: "\(number + 1)")
+            }.joined(separator: between)
+        }
+        let layouts = [
+            "liens d’abord": note("$L\n@lina\n\n$T"),
+            "sans ligne vide": note("$L\n$T", between: "\n"),
+            "texte puis compte": note("$T\n$L\nCompte : @lina"),
+            "liens à la fin": note("$T\n\nEn semaine.\n$L"),
+            "numéros": note("### Réel $N\n$T\n$L\nCompte : @lina"),
+            "titre Réel": note("## Réel\n$T\n$L\nCompte : @lina"),
+            "titre Titre": note("### Titre\n$T\n### Lien\n$L\n### Légende\nÀ voir."),
+            "rubriques de même niveau": note("## $T\n## Légende\nÀ voir.\n## Lien\n$L"),
+            "titres après les liens": note("$L\n## $T\nÀ voir."),
+            "rubrique répétée après les liens": note("$L\n### Points clés\n- $T"),
+            "sous-titre répété": "## Voyages\n\n" + note("### $T\n$L\n#### Où dormir\nEn ville."),
+            "encadrés": note("> [!tip]- $T\n> Lien : $L\n> À voir."),
+            "encadré après le lien": note("$L\n> [!quote] Légende du réel\n> $T"),
+            "titre en gras": note("**$T**\n$L\nÀ voir."),
+            "liste": note("- $T\n\t- $L\n\t- @lina", between: "\n"),
+            "traits": note("$T\n$L\nCompte : @lina", between: "\n\n---\n\n"),
+            "traits collés": note("$T\n\n$L\nCompte : @lina", between: "\n---\n"),
+            "trait après le lien": note("$L\n@lina\n\n---\n\n$T"),
+            "premier sans titre": "\(link1)\n\(text1)\n\n## \(text2)\n\(link2)\nÀ voir.",
+        ]
+        for (name, content) in layouts {
+            let sections = ReelNoteParser.parse(content, fileName: "Voyages.md").sections
+            XCTAssertEqual(sections.map(\.link), [link1, link2], name)
+            XCTAssertEqual(sections.map(\.title), [text1, text2], name)
+            guard sections.count == 2 else { continue }
+            XCTAssertTrue(sections[0].text.contains(text1) && !sections[0].text.contains(text2), "\(name) : \(sections)")
+            XCTAssertTrue(sections[1].text.contains(text2) && !sections[1].text.contains(text1), "\(name) : \(sections)")
+        }
+    }
+
+    /// Un compte ou une ville peut servir de titre à plusieurs réels ; celui d’un compte ne dit pas de quoi parle le sien.
+    func testRepeatedTitles() {
+        let note = ReelNoteParser.parse("""
+        ## @lina
+        https://www.instagram.com/reel/AAA111/
+        Le tram de Lisbonne.
+
+        ## Rome
+        https://www.instagram.com/reel/BBB222/
+        Le Colisée.
+
+        ## Rome
+        https://www.instagram.com/reel/CCC333/
+        Le Trastevere.
+
+        ## @lina
+        https://www.instagram.com/reel/DDD444/
+        Le Ribeira.
+        """, fileName: "Voyages.md")
+        XCTAssertEqual(note.sections.map(\.title), ["Le tram de Lisbonne.", "Rome", "Rome", "Le Ribeira."])
+        XCTAssertEqual(note.sections.map(\.text), [
+            "@lina\n\nLe tram de Lisbonne.", "Rome\n\nLe Colisée.", "Rome\n\nLe Trastevere.", "@lina\n\nLe Ribeira.",
+        ])
+    }
+
+    /// Encadrés, traits, rubriques : chaque texte reste avec son réel, quel que soit l’ordre.
+    func testSeparatorsBetweenReels() {
+        let callouts = """
+        > [!tip]- Le tram de Lisbonne
+        > Lien : https://www.instagram.com/reel/AAA111/
+        > Tôt le matin.
+
+        > [!tip]- Le Colisée
+        > Lien : https://www.instagram.com/reel/BBB222/
+        > Sans file d’attente.
+        """
+        let lines = """
+        Le tram de Lisbonne : tôt le matin.
+        https://www.instagram.com/reel/AAA111/
+        Compte : @lina
+
+        ---
+
+        Le Colisée : sans file d’attente.
+        https://www.instagram.com/reel/BBB222/
+        Compte : @paul
+        """
+        let rubrics = """
+        https://www.instagram.com/reel/AAA111/
+        ### 📝 Légende
+        Le tram de Lisbonne, tôt le matin.
+
+        https://www.instagram.com/reel/BBB222/
+        ### 📝 Légende
+        Le Colisée, sans file d’attente.
+        """
+        for text in [callouts, lines, rubrics] {
+            let sections = ReelNoteParser.parse(text, fileName: "Voyages.md").sections
+            XCTAssertEqual(sections.compactMap(\.link).map(InstagramLink.identity), ["AAA111", "BBB222"])
+            XCTAssertTrue(sections[0].title?.hasPrefix("Le tram de Lisbonne") ?? false, "\(sections)")
+            XCTAssertTrue(sections[1].title?.hasPrefix("Le Colisée") ?? false, "\(sections)")
+            XCTAssertFalse(sections[0].text.contains("Colisée"), sections[0].text)
+            XCTAssertFalse(sections[1].text.contains("tram"), sections[1].text)
+        }
     }
 
     func testEachTextKeepsItsOwnLinkWithoutHeadings() {
@@ -255,6 +393,25 @@ final class ReelSearchTests: XCTestCase {
         XCTAssertTrue(prompt.contains("(2 notes sur 3)"))
         XCTAssertTrue(prompt.contains("[R1]"))
         XCTAssertFalse(prompt.contains("instagram.com"), "le modèle ne voit aucun lien")
+    }
+
+    /// Une page qui liste les réels est souvent plus proche de la question que leurs notes, sans rien contenir d’utile.
+    func testListOfReelsGivesWayToTheirNotes() {
+        let link = "https://www.instagram.com/reel/AAA/"
+        var crepes = note("a.md", "Crêpes sans gluten", "Farine de riz et trois œufs.", link: link, vector: [0.6, 0.8])
+        crepes.details = ["auteur : @lina"]
+        var list = note("Index.md", "Index", "- Crêpes sans gluten", link: link, vector: [1, 0])
+        list.passages[0].title = "Crêpes"
+        func hit() -> ReelHit? {
+            ReelSearch.hits(for: [.init(text: "?", vector: [1, 0])], in: ReelIndex(folder: "/x", model: "m", notes: [crepes, list])).first
+        }
+        XCTAssertEqual(hit()?.title, "Crêpes sans gluten")
+        XCTAssertEqual(hit()?.details, ["auteur : @lina"])
+        XCTAssertEqual(hit()?.text, "Farine de riz et trois œufs.")
+        XCTAssertEqual(hit()?.score ?? 0, 0.7, accuracy: 0.001, "celui de la ligne de la liste")
+
+        list.passages[0].text = "- Crêpes sans gluten : à refaire dimanche"
+        XCTAssertEqual(hit()?.text, "Farine de riz et trois œufs.\n[…]\n- Crêpes sans gluten : à refaire dimanche", "une remarque de la liste reste utile")
     }
 
     func testLimitsOnNotesAndLength() {
