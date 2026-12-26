@@ -171,10 +171,14 @@ extension ChatMessage {
     /// Des notes de réels ont été données au modèle pour cette réponse.
     var consultedReels: Bool { steps.contains { $0.kind == .reels && ($0.resultCount ?? 0) > 0 } }
 
-    /// Repères des notes citées dans la réponse.
+    /// Repères des notes citées dans la réponse, par leur repère ou par leur titre.
     var citedReels: [String] {
-        let known = Set(sources.map(\.tag))
-        return ReelCitations.tags(in: ThinkingParser.split(content).answer).filter(known.contains)
+        let reels = sources.filter { $0.tag.hasPrefix("R") }
+        guard !reels.isEmpty else { return [] }
+        let answer = ThinkingParser.split(content).answer
+        let tags = ReelCitations.tags(in: answer)
+        let titles = ReelCitations.titles(reels.map(\.title), in: answer)
+        return reels.filter { tags.contains($0.tag) || titles.contains($0.title) }.map(\.tag)
     }
 
     /// Garde les notes citées dans la réponse et retire les repères ou liens que le modèle aurait inventés.

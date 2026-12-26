@@ -497,6 +497,14 @@ final class ReelSearchTests: XCTestCase {
         message.content = "Il faut trois œufs."
         message.keepCitedReels()
         XCTAssertEqual(message.sources.map(\.tag), ["R2", "D1"], "rien de cité : restent les notes qui parlent du sujet")
+
+        message.sources = [
+            Source(tag: "R1", title: "Le Colisée"), Source(tag: "R2", title: "Naples et l’art de la pizza"),
+            Source(tag: "R3", title: "Séville"), Source(tag: "R4", title: "Trois jours à Porto"),
+        ]
+        message.content = "Réservez un mois avant [R1]. Voir aussi « Naples et l'art de la pizza », puis Séville."
+        message.keepCitedReels()
+        XCTAssertEqual(message.sources.map(\.tag), ["R1", "R2"], "une note nommée par son titre est citée")
     }
 }
 

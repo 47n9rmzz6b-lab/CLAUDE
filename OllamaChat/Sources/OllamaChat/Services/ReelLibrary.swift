@@ -327,6 +327,16 @@ enum ReelCitations {
         }
     }
 
+    /// Titres que la réponse reprend en entier : le modèle nomme parfois une note sans écrire son repère.
+    /// Un titre d’un ou deux mots peut n’être qu’une expression du texte.
+    static func titles(_ titles: [String], in text: String) -> Set<String> {
+        func plain(_ text: String) -> String {
+            text.replacingOccurrences(of: "’", with: "'").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        }
+        let text = plain(text)
+        return Set(titles.filter { $0.split(separator: " ").count > 2 && text.contains(plain($0)) })
+    }
+
     /// Retire les repères qui ne correspondent à aucune note, et les adresses Instagram que le modèle
     /// aurait écrites : seuls les liens des notes, ajoutés par l’app, sont sûrs.
     static func clean(_ text: String, known: Set<String>) -> String {
