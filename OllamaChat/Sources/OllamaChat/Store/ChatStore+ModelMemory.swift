@@ -50,13 +50,12 @@ extension ChatStore {
     }
 
     /// Mémoire que demandera un modèle installé (estimation), avec la taille de contexte des réglages
-    /// ou celle indiquée.
+    /// ou celle indiquée, sans dépasser celle qu’il accepte.
     func estimatedMemory(for name: String, contextLength: Int? = nil) -> Int64? {
         guard let weights = models.first(where: { $0.name == name })?.size, weights > 0 else { return nil }
         let info = info(for: name)
-        let setting = UserDefaults.standard.integer(forKey: SettingsKey.contextLength)
-        let length = contextLength
-            ?? (setting > 0 ? ContextPlanner.length(setting: setting, modelMaximum: info.maxContextLength) : nil)
+        let wanted = contextLength ?? UserDefaults.standard.integer(forKey: SettingsKey.contextLength)
+        let length = wanted > 0 ? ContextPlanner.length(setting: wanted, modelMaximum: info.maxContextLength) : nil
         return info.memoryNeeded(weights: weights, contextLength: length)
     }
 

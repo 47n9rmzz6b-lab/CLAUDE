@@ -240,6 +240,14 @@ final class StoreMemoryTests: XCTestCase {
         XCTAssertEqual(store.contextLength(for: conversation), 16384)
     }
 
+    func testMemoryEstimateStopsAtTheLargestContextOfTheModel() {
+        let store = makeStore()
+        store.modelInfo["qwen3:8b"]?.contextBytesPerToken = 147_456
+        XCTAssertEqual(store.estimatedMemory(for: "qwen3:8b", contextLength: 8192), 6_407_959_552)
+        XCTAssertEqual(store.estimatedMemory(for: "qwen3:8b", contextLength: 131_072), 5_200_000_000 + 147_456 * 40_960)
+        XCTAssertNil(store.estimatedMemory(for: "absent:latest"))
+    }
+
     func testContextLeavesRoomForWebSearch() {
         let store = makeStore()
         var conversation = Conversation(title: "Test", model: "qwen3:8b", webSearch: true)
