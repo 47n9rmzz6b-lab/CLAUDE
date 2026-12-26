@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        partie: ["recherche", "reponses 0 4", "reponses 1 4", "reponses 2 4", "reponses 3 4"]
+        partie: ["consignes 17", "consignes 30", "consignes 28", "consignes 18", "consignes 3", "consignes 15", "consignes 7", "consignes 11", "consignes 34,29", "consignes 5,2", "consignes 21,0", "consignes 1,6"]
     steps:
       - uses: actions/checkout@v4
       - name: Ollama
@@ -32,4 +32,4 @@ jobs:
           if [ "${{ matrix.partie }}" != recherche ]; then ollama pull qwen3.5:9b > /dev/null 2>&1; fi
           wait; ollama list
       - name: Essai
-        run: docker run --rm --network host -v /tmp/essai:/app -v "/tmp/Mes réels:/notes" -w /app swift:6.1-noble .build/debug/essai /notes ${{ matrix.partie }}
+        run: docker run --rm --network host -v /tmp/essai:/app -v "/tmp/Mes réels:/notes" -w /app swift:6.1-noble .build/debug/essai /notes ${{ matrix.partie }} /app/consignes.json 2

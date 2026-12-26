@@ -77,6 +77,7 @@ write("Sources/OllamaChat/Extraits.swift", "\n\n".join([
     block(read(f"{SRC}/Store/ChatStore+Reels.swift"), "extension ChatMessage"),
 ]) + "\n")
 write("Sources/essai/main.swift", read(f"{HERE}/main.swift"))
+write("consignes.json", read(f"{HERE}/consignes.json"))
 
 tests = read(f"{ROOT}/Tests/OllamaChatTests/ReelTests.swift")
 keywords = block(read(f"{ROOT}/Tests/OllamaChatTests/FeatureTests.swift"), "func testKeywordRankingFindsTheRightPassage")

@@ -2,6 +2,8 @@
 //
 //   essai <dossier de notes> recherche         ressemblances de chaque question avec chaque passage, en JSON
 //   essai <dossier de notes> reponses 0 3      répond à une question sur trois à partir de la première
+//   essai <dossier de notes> consignes 5,18 consignes.json 2
+//                                              compare des rédactions des consignes sur ces questions, deux fois chacune
 import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
@@ -52,6 +54,12 @@ let questions: [Question] = [
     .init(texts: ["Comment investir en bourse ?"], expected: []),
 ]
 
+/// Ce que doit contenir la réponse : une expression régulière par fait.
+let facts: [Int: [String]] = [
+    0: ["riz", "trente|30"], 1: ["chat|vache|enfant|cobra"], 3: ["Colis", "Naples"], 5: ["bicarbonate"],
+    6: ["caf[ée]|écran|heure"], 21: ["trente|30"],
+]
+
 let session: URLSession = {
     let configuration = URLSessionConfiguration.default
     configuration.timeoutIntervalForRequest = 3600
@@ -88,6 +96,26 @@ func snapshot(_ folder: URL) -> [String: String] {
     return files
 }
 
+/// Réponse déjà donnée à la première question d’un échange.
+let previousAnswers = [
+    "Comment sauver une nappe tachée de vin ?": "Tamponnez sans frotter, versez de l'eau gazeuse, puis couvrez de sel et attendez dix minutes.",
+    "Quelle farine pour des crêpes sans gluten ?": "Deux cents grammes de farine de riz, avec un peu de fécule de maïs.",
+]
+
+@MainActor
+func answer(_ question: Question, text: String, system: String, seed: Int?) async throws -> (reply: [String: Any], content: String) {
+    var messages: [[String: Any]] = [["role": "system", "content": system]]
+    for previous in question.texts.dropLast() {
+        messages.append(["role": "user", "content": previous])
+        messages.append(["role": "assistant", "content": previousAnswers[previous]!])
+    }
+    messages.append(["role": "user", "content": text + "\n\nQuestion de l’utilisateur :\n" + question.texts.last!])
+    var options: [String: Any] = ["num_ctx": 8192, "temperature": ReelLibrary.temperature]
+    if let seed { options["seed"] = seed }
+    let reply = try await call("/api/chat", ["model": "qwen3.5:9b", "messages": messages, "stream": false, "think": false, "options": options])
+    return (reply, (reply["message"] as? [String: Any])?["content"] as? String ?? "")
+}
+
 func identity(_ hit: ReelHit) -> String { hit.link.map(InstagramLink.identity) ?? hit.title }
 
 @MainActor
@@ -111,6 +139,40 @@ func run() async throws {
     var context = PromptContext(profile: .balanced)
     context.usesReels = true
     let system = PromptBuilder.systemPrompt(context) ?? ""
+    if arguments[2] == "consignes" {
+        let numbers = arguments[3].split(separator: ",").compactMap { Int($0) }
+        let versions = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: URL(fileURLWithPath: arguments[4])))
+        let date = system.components(separatedBy: "\n\n")[0]
+        for number in numbers {
+            let question = questions[number]
+            var queries = ReelSearch.queries(for: question.texts)
+            let vectors = try await embed(queries.map(\.text))
+            for index in queries.indices { queries[index].vector = vectors[index] }
+            let hits = await library.search(queries)
+            let text = ReelSearch.format(hits, total: library.noteCount ?? 0)
+            let given = question.expected.filter { expected in hits.contains { identity($0) == expected } }
+            print("\n######## \(number) | \(question.texts.joined(separator: " ⟶ ")) | attendu : \(given) | donné : \(hits.map(identity))")
+            for (name, version) in versions.sorted(by: { $0.key < $1.key }) {
+                for seed in 1...Int(arguments[5])! {
+                    let started = Date()
+                    let (reply, content) = try await answer(question, text: text, system: date + "\n\n" + version, seed: seed)
+                    var message = ChatMessage(role: .assistant, content: content)
+                    message.steps = [ToolStep(kind: .reels, detail: "", resultCount: hits.count)]
+                    message.sources = hits.map { Source(tag: $0.tag, title: $0.title, url: $0.link, detail: nil, score: $0.score) }
+                    message.keepCitedReels()
+                    let cited = hits.filter { message.citedReels.contains($0.tag) }.map(identity)
+                    let missing = (facts[number] ?? []).filter { content.range(of: $0, options: [.regularExpression, .caseInsensitive]) == nil }
+                    let row: [String: Any] = [
+                        "question": number, "version": name, "essai": seed, "attendu": given, "cite": cited, "affiche": message.sources.count,
+                        "manque": missing, "jetons": reply["eval_count"] ?? 0, "secondes": Int(Date().timeIntervalSince(started)), "texte": message.content,
+                    ]
+                    print("RESULTAT", String(decoding: try JSONSerialization.data(withJSONObject: row), as: UTF8.self))
+                }
+            }
+        }
+        print("\nNotes identiques avant et après :", snapshot(folder) == before)
+        return
+    }
     let answers = arguments[2] == "reponses"
     let selection = questions.enumerated().filter { !answers || $0.element.answer }
     let offset = answers ? Int(arguments[3])! : 0
@@ -143,17 +205,8 @@ func run() async throws {
             continue
         }
 
-        var messages: [[String: Any]] = [["role": "system", "content": system]]
-        for previous in question.texts.dropLast() {
-            messages.append(["role": "user", "content": previous])
-            messages.append(["role": "assistant", "content": "Tamponnez sans frotter, versez de l'eau gazeuse, puis couvrez de sel et attendez dix minutes."])
-        }
-        messages.append(["role": "user", "content": text + "\n\nQuestion de l’utilisateur :\n" + question.texts.last!])
         let started = Date()
-        let reply = try await call("/api/chat", [
-            "model": "qwen3.5:9b", "messages": messages, "stream": false, "think": false, "options": ["num_ctx": 8192, "temperature": ReelLibrary.temperature],
-        ])
-        let content = (reply["message"] as? [String: Any])?["content"] as? String ?? ""
+        let (reply, content) = try await answer(question, text: text, system: system, seed: nil)
         print("--- \(Int(Date().timeIntervalSince(started))) s | lus : \(reply["prompt_eval_count"] ?? 0) jetons, écrits : \(reply["eval_count"] ?? 0), fin : \(reply["done_reason"] ?? "?")")
         print(content)
         var message = ChatMessage(role: .assistant, content: content)
