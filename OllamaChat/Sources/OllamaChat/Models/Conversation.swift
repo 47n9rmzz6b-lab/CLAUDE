@@ -57,6 +57,8 @@ struct Source: Codable, Equatable, Identifiable, Hashable {
     var title: String
     var url: String?
     var detail: String?
+    /// Proximité d’une note de réel avec la question.
+    var score: Double?
 
     var id: String { tag }
 }

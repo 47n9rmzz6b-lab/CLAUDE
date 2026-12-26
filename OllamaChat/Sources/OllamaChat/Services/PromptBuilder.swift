@@ -95,7 +95,8 @@ enum PromptBuilder {
             accompagnent sa question. Réponds en français, uniquement à partir de ces extraits. \
             Après chaque information, cite la note dont elle vient avec son repère entre crochets, par exemple [R1]. \
             N’écris aucune adresse web : l’application ajoute les liens Instagram sous ta réponse. \
-            Si les extraits ne répondent pas à la question, dis-le clairement, sans rien inventer.
+            Si les extraits ne répondent pas à la question, dis-le clairement, sans rien inventer. \
+            Ils ne montrent qu’une partie de ses notes : précise-le si l’on te demande un total ou une liste complète.
             """)
         }
 

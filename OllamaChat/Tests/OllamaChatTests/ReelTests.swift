@@ -151,31 +151,59 @@ final class ReelSearchTests: XCTestCase {
     func testBestNotesComeFirstAndTheSameReelIsNotRepeated() {
         let index = ReelIndex(folder: "/x", model: "bge-m3", notes: [
             note("a.md", "Crêpes", "Farine de riz et trois œufs.", link: "https://www.instagram.com/reel/AAA/", vector: [1, 0, 0]),
-            note("b.md", "Yoga", "Étirements du matin.", link: "https://www.instagram.com/reel/BBB/", vector: [0, 1, 0]),
+            note("b.md", "Yoga", "Étirements du matin.", link: "https://www.instagram.com/reel/BBB/", vector: [0.2, 1, 0]),
             note("Index.md", "Index", "Crêpes", link: "https://www.instagram.com/lina/reel/AAA", vector: [0.9, 0.1, 0]),
         ])
-        let hits = ReelSearch.hits(for: [("recette de crêpes", [2, 0, 0])], in: index)
+        let hits = ReelSearch.hits(for: [.init(text: "recette de crêpes", vector: [2, 0, 0])], in: index)
         XCTAssertEqual(hits.map(\.tag), ["R1", "R2"])
         XCTAssertEqual(hits.compactMap(\.link).map(InstagramLink.identity), ["AAA", "BBB"])
         XCTAssertTrue(hits[0].text.contains("Farine de riz"))
 
-        let prompt = ReelSearch.format(hits)
+        let prompt = ReelSearch.format(hits, total: 3)
+        XCTAssertTrue(prompt.contains("(2 notes sur 3)"))
         XCTAssertTrue(prompt.contains("[R1]"))
         XCTAssertFalse(prompt.contains("instagram.com"), "le modèle ne voit aucun lien")
     }
 
     func testLimitsOnNotesAndLength() {
-        let notes = (0..<30).map { note("\($0).md", "Note \($0)", String(repeating: "mot ", count: 350), link: "https://www.instagram.com/reel/N\($0)/", vector: [1, Float($0) / 100]) }
-        let hits = ReelSearch.hits(for: [("mot", [1, 0])], in: ReelIndex(folder: "/x", model: "m", notes: notes))
+        let notes = (0..<30).map { note("\($0).md", "Note \($0)", String(repeating: "mot ", count: 300), link: "https://www.instagram.com/reel/N\($0)/", vector: [1, Float($0) / 100]) }
+        let hits = ReelSearch.hits(for: [.init(text: "mot", vector: [1, 0])], in: ReelIndex(folder: "/x", model: "m", notes: notes))
         XCTAssertGreaterThan(hits.count, 1)
         XCTAssertLessThanOrEqual(hits.count, ReelSearch.maxNotes)
-        XCTAssertLessThanOrEqual(hits.reduce(0) { $0 + $1.text.count }, ReelSearch.characterBudget)
+        // Titres et propriétés compris ; restent les repères et la phrase d’introduction.
+        XCTAssertLessThanOrEqual(ReelSearch.format(hits, total: 30).count, ReelSearch.characterBudget + 100 + 20 * hits.count)
+    }
+
+    /// Une question précise retient peu de notes, une question large davantage.
+    func testOnlyNotesCloseToTheBestAreKept() {
+        let notes = (0..<10).map { note("\($0).md", "Note \($0)", "Texte.", link: nil, vector: $0 == 0 ? [1, 0] : [0.3, 1]) }
+        let index = ReelIndex(folder: "/x", model: "bge-m3", notes: notes)
+        XCTAssertEqual(ReelSearch.hits(for: [.init(text: "Précise", vector: [1, 0])], in: index).count, ReelSearch.usualNotes)
+        XCTAssertEqual(ReelSearch.hits(for: [.init(text: "Large", vector: [0.3, 1])], in: index).count, 9)
+    }
+
+    /// Ollama n’a pas pu calculer le vecteur de la question : les mots servent seuls.
+    func testSearchByWordsAlone() {
+        let notes = [
+            note("a.md", "Crêpes", "Farine de riz et trois œufs.", link: nil, vector: [1, 0]),
+            note("b.md", "Yoga", "Respirer avant de dormir.", link: nil, vector: [0, 1]),
+        ]
+        let index = ReelIndex(folder: "/x", model: "bge-m3", notes: notes)
+        XCTAssertEqual(ReelSearch.hits(for: [.init(text: "farine de riz")], in: index).map(\.title), ["Crêpes"])
+        XCTAssertTrue(ReelSearch.hits(for: [.init(text: "plomberie")], in: index).isEmpty, "aucun mot en commun")
+    }
+
+    func testTopicOfAQuestion() {
+        XCTAssertEqual(ReelSearch.topic(of: "Résume ce que j’ai enregistré sur l’Italie"), "Italie")
+        XCTAssertEqual(ReelSearch.topic(of: "Que disent mes réels sur le pain sans pétrissage ?"), "pain sans pétrissage")
+        XCTAssertNil(ReelSearch.topic(of: "Quelle farine pour les crêpes ?"), "rien à écarter")
+        XCTAssertNil(ReelSearch.topic(of: "Donne-moi plus de détails"), "aucun sujet")
     }
 
     func testFollowUpIsUnderstoodWithThePreviousQuestions() {
-        XCTAssertEqual(ReelSearch.queries(for: ["Recettes de crêpes ?"]), ["Recettes de crêpes ?"])
+        XCTAssertEqual(ReelSearch.queries(for: ["Recettes de crêpes ?"]).map(\.text), ["Recettes de crêpes ?"])
         XCTAssertEqual(
-            ReelSearch.queries(for: ["Recettes de crêpes ?", "Donne plus de détails"]),
+            ReelSearch.queries(for: ["Recettes de crêpes ?", "Donne plus de détails"]).map(\.text),
             ["Donne plus de détails", "Recettes de crêpes ?\nDonne plus de détails"]
         )
 
@@ -184,11 +212,15 @@ final class ReelSearchTests: XCTestCase {
             note("b.md", "Yoga", "Étirements du matin.", link: nil, vector: [0, 1, 0]),
         ])
         // Relance vague : seule la question jointe à la précédente désigne une note.
-        let followUp = ReelSearch.hits(for: [("Donne plus de détails", [0.3, 0.3, 0.9]), ("Recettes de crêpes ?\nDonne plus de détails", [0.8, 0.2, 0.5])], in: index)
-        XCTAssertEqual(followUp.first?.title, "Crêpes")
+        var queries = ReelSearch.queries(for: ["Recettes de crêpes ?", "Donne plus de détails"])
+        queries[0].vector = [0.3, 0.3, 0.9]
+        queries[1].vector = [0.8, 0.2, 0.5]
+        XCTAssertEqual(ReelSearch.hits(for: queries, in: index).first?.title, "Crêpes")
         // Changement de sujet : la question seule l’emporte.
-        let newTopic = ReelSearch.hits(for: [("Du yoga ?", [0, 1, 0]), ("Recettes de crêpes ?\nDu yoga ?", [0.7, 0.7, 0])], in: index)
-        XCTAssertEqual(newTopic.first?.title, "Yoga")
+        queries = ReelSearch.queries(for: ["Recettes de crêpes ?", "Du yoga ?"])
+        queries[0].vector = [0, 1, 0]
+        queries[1].vector = [0.7, 0.7, 0]
+        XCTAssertEqual(ReelSearch.hits(for: queries, in: index).first?.title, "Yoga")
     }
 
     func testCitations() {
@@ -203,15 +235,17 @@ final class ReelSearchTests: XCTestCase {
 
     func testOnlyCitedNotesAreKept() {
         var message = ChatMessage(role: .assistant, content: "Trois œufs [R2].")
-        message.sources = [
-            Source(tag: "R1", title: "Yoga"), Source(tag: "R2", title: "Crêpes"), Source(tag: "D1", title: "menu.pdf"),
+        let consulted = [
+            Source(tag: "R1", title: "Yoga", score: 0.28), Source(tag: "R2", title: "Crêpes", score: 0.7), Source(tag: "D1", title: "menu.pdf"),
         ]
+        message.sources = consulted
         message.keepCitedReels()
         XCTAssertEqual(message.sources.map(\.tag), ["R2", "D1"])
 
-        message.content = "Je ne trouve rien à ce sujet."
+        message.sources = consulted
+        message.content = "Il faut trois œufs."
         message.keepCitedReels()
-        XCTAssertEqual(message.sources.map(\.tag), ["R2", "D1"], "rien de cité : les notes consultées restent visibles")
+        XCTAssertEqual(message.sources.map(\.tag), ["R2", "D1"], "rien de cité : restent les notes qui parlent du sujet")
     }
 }
 
@@ -265,6 +299,8 @@ final class ReelLibraryTests: XCTestCase {
         return values
     }
 
+    nonisolated private static func query(_ text: String) -> ReelSearch.Query { .init(text: text, vector: vector(text)) }
+
     func testIndexingReadsOnlyWhatChangedAndNeverTouchesTheNotes() async throws {
         let before = try snapshot()
         var embedded = 0
@@ -295,7 +331,7 @@ final class ReelLibraryTests: XCTestCase {
         try await reopened.waitForUpdate {}
         XCTAssertEqual(embedded, 5)
         XCTAssertEqual(reopened.noteCount, 3)
-        let hits = await reopened.search([("respiration avant de dormir", Self.vector("respiration avant de dormir"))])
+        let hits = await reopened.search([Self.query("respiration avant de dormir")])
         XCTAssertEqual(hits.first?.title, "Yoga du soir")
     }
 
@@ -315,7 +351,7 @@ final class ReelLibraryTests: XCTestCase {
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: index.path(percentEncoded: false)))
         XCTAssertNil(library.noteCount)
-        let hits = await library.search([("crêpes", Self.vector("crêpes"))])
+        let hits = await library.search([Self.query("crêpes")])
         XCTAssertTrue(hits.isEmpty)
         XCTAssertEqual(try snapshot(), before)
     }
@@ -341,7 +377,7 @@ final class ReelLibraryTests: XCTestCase {
         }
         try await library.waitForUpdate {}
         XCTAssertEqual(library.noteCount, 3)
-        let hits = await library.search([("compost", Self.vector("compost"))])
+        let hits = await library.search([Self.query("compost")])
         XCTAssertTrue(hits.contains { $0.title == "Idée de vidéo" }, "encore trouvée par ses mots")
     }
 
@@ -393,9 +429,9 @@ final class ReelLibraryTests: XCTestCase {
         let reply = try XCTUnwrap(store.conversations.first?.messages.last)
         XCTAssertNil(reply.errorText)
         XCTAssertEqual(reply.content, "De la farine de riz et trois œufs [R1]. Voir")
-        XCTAssertEqual(reply.sources, [Source(
-            tag: "R1", title: "Crêpes sans gluten", url: "https://www.instagram.com/reel/AAA/", detail: "instagram.com/reel/AAA"
-        )])
+        XCTAssertEqual(reply.sources.map(\.tag), ["R1"])
+        XCTAssertEqual(reply.sources.first?.title, "Crêpes sans gluten")
+        XCTAssertEqual(reply.sources.first?.url, "https://www.instagram.com/reel/AAA/")
         XCTAssertEqual(reply.model, "qwen3.5:9b")
 
         let chat = try XCTUnwrap(StubOllama.calls(to: "/api/chat").first)

@@ -10,16 +10,16 @@ extension ChatStore {
     var currentUsesReels: Bool { usesReels(selectedConversation) }
 
     /// Recherche web coupée tant que des notes de réels sont en jeu : le modèle pourrait en recopier
-    /// des passages dans ses requêtes. Une conversation qui en a cité reste donc hors ligne.
+    /// des passages dans ses requêtes. Une conversation qui en a consulté reste donc hors ligne.
     func mustStayLocal(_ conversation: Conversation?) -> Bool {
-        usesReels(conversation) || conversation?.messages.contains(where: \.citesReels) == true
+        usesReels(conversation) || conversation?.messages.contains(where: \.consultedReels) == true
     }
 
     func usesWebSearch(_ conversation: Conversation?) -> Bool {
         (conversation?.webSearch ?? draftWebSearch) && !mustStayLocal(conversation)
     }
 
-    /// Ce qui ferait sortir du Mac des passages de réels cités dans la conversation, ou `nil`.
+    /// Ce qui ferait sortir du Mac des passages de réels repris dans la conversation, ou `nil`.
     func leakProblem(for conversation: Conversation, model: String) -> ReelError? {
         guard mustStayLocal(conversation) else { return nil }
         if !ollamaRunsOnThisMac { return .notLocal(serverAddress) }
@@ -121,16 +121,18 @@ extension ChatStore {
         updateStep(stepID, detail: title, in: conversationID, messageID: messageID)
 
         // Si bge-m3 échoue sur cette question, la recherche se fait par les mots seulement.
-        let texts = ReelSearch.queries(for: request.questions)
-        let vectors = (try? await client.embed(model: model, inputs: texts)) ?? []
+        var queries = ReelSearch.queries(for: request.questions)
+        let vectors = (try? await client.embed(model: model, inputs: queries.map(\.text))) ?? []
         try Task.checkCancellation()
-        let byMeaning = vectors.count == texts.count
-        let hits = await reels.search(texts.indices.map { (text: texts[$0], vector: byMeaning ? vectors[$0] : []) })
+        let byMeaning = vectors.count == queries.count
+        if byMeaning { for index in queries.indices { queries[index].vector = vectors[index] } }
+        let hits = await reels.search(queries)
         updateMessage(messageID, in: conversationID) { message in
             message.sources = hits.map { hit in
                 Source(
                     tag: hit.tag, title: hit.title, url: hit.link,
-                    detail: hit.link.map(InstagramLink.short) ?? "pas de lien Instagram dans cette note"
+                    detail: hit.link.map(InstagramLink.short) ?? "pas de lien Instagram dans cette note",
+                    score: hit.score
                 )
             } + message.sources
         }
@@ -140,7 +142,7 @@ extension ChatStore {
             stepID, detail: hits.isEmpty ? "Aucune note trouvée" : summary,
             count: hits.count, in: conversationID, messageID: messageID
         )
-        return ReelSearch.format(hits)
+        return ReelSearch.format(hits, total: reels.noteCount ?? 0)
     }
 
     private func updateStep(_ id: UUID, detail: String, in conversationID: UUID, messageID: UUID) {
@@ -152,8 +154,8 @@ extension ChatStore {
 }
 
 extension ChatMessage {
-    /// Réponse appuyée sur des notes de réels.
-    var citesReels: Bool { sources.contains { $0.tag.hasPrefix("R") } }
+    /// Des notes de réels ont été données au modèle pour cette réponse.
+    var consultedReels: Bool { steps.contains { $0.kind == .reels && ($0.resultCount ?? 0) > 0 } }
 
     /// Repères des notes citées dans la réponse.
     var citedReels: [String] {
@@ -161,12 +163,14 @@ extension ChatMessage {
         return ReelCitations.tags(in: ThinkingParser.split(content).answer).filter(known.contains)
     }
 
-    /// Garde seulement les notes citées dans la réponse (toutes celles consultées si aucune ne l’est),
-    /// et retire les repères ou liens que le modèle aurait inventés.
+    /// Garde les notes citées dans la réponse et retire les repères ou liens que le modèle aurait inventés.
+    /// S’il n’a rien cité, restent celles qui parlent clairement du sujet.
     mutating func keepCitedReels() {
         content = ReelCitations.clean(content, known: Set(sources.map(\.tag)))
         let cited = citedReels
-        guard !cited.isEmpty else { return }
-        sources.removeAll { $0.tag.hasPrefix("R") && !cited.contains($0.tag) }
+        sources.removeAll { source in
+            guard source.tag.hasPrefix("R") else { return false }
+            return cited.isEmpty ? (source.score ?? 0) < ReelSearch.clearMatch : !cited.contains(source.tag)
+        }
     }
 }

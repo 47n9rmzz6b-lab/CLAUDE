@@ -132,6 +132,8 @@ extension ChatStore {
         }
         guard let running = await loadedModelForMemories(), let client = try? makeClient() else { return false }
         let model = running.name
+        // Une conversation sur les réels ne part pas vers un Ollama distant, même pour cela.
+        guard leakProblem(for: conversation, model: model) == nil else { return true }
 
         var userText = messages.map { "« \($0.content) »" }.joined(separator: "\n")
         if userText.count > 6000 { userText = String(userText.suffix(6000)) }

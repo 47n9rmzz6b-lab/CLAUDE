@@ -184,8 +184,7 @@ enum DocumentService {
                     candidates.append((document, chunk, vectors?[position]))
                 }
             }
-            let keyword = bm25Scores(query: question, chunks: candidates.map { $0.chunk }).map { $0.1 }
-            let bestKeyword = keyword.max() ?? 0
+            let keyword = KeywordSearch(candidates.map(\.chunk.text)).scores(for: question)
             // Par le sens si tous les passages ont été vectorisés par le même modèle, complété par
             // les mots-clés (noms propres, nombres) ; sinon par les mots-clés seuls.
             var query: [Float]?
@@ -194,9 +193,8 @@ enum DocumentService {
                 query = questionVector[model]
             }
             let scores = candidates.indices.map { position -> Double in
-                let keywordScore = bestKeyword > 0 ? keyword[position] / bestKeyword : 0
-                guard let query, let vector = candidates[position].vector else { return keywordScore }
-                return 0.7 * Double(cosine(vector, query)) + 0.3 * keywordScore
+                guard let query, let vector = candidates[position].vector else { return keyword[position] }
+                return 0.7 * Double(cosine(vector, query)) + 0.3 * keyword[position]
             }
             for position in candidates.indices.sorted(by: { scores[$0] > scores[$1] }).prefix(topK) {
                 let item = candidates[position]
@@ -246,33 +244,6 @@ enum DocumentService {
         return dot / (normA.squareRoot() * normB.squareRoot())
     }
 
-    /// Score BM25 de chaque passage pour la question (recherche par mots-clés).
-    static func bm25Scores(query: String, chunks: [DocumentChunk], k1: Double = 1.4, b: Double = 0.75) -> [(Int, Double)] {
-        let queryTerms = Set(terms(query))
-        guard !queryTerms.isEmpty, !chunks.isEmpty else { return chunks.indices.map { ($0, 0) } }
-        let documents = chunks.map { terms($0.text) }
-        let averageLength = Double(documents.reduce(0) { $0 + $1.count }) / Double(documents.count)
-        var documentFrequency: [String: Int] = [:]
-        for words in documents {
-            for term in Set(words) where queryTerms.contains(term) {
-                documentFrequency[term, default: 0] += 1
-            }
-        }
-        let count = Double(documents.count)
-        return documents.enumerated().map { position, words in
-            var frequencies: [String: Int] = [:]
-            for word in words where queryTerms.contains(word) { frequencies[word, default: 0] += 1 }
-            var score = 0.0
-            for (term, frequency) in frequencies {
-                let df = Double(documentFrequency[term] ?? 0)
-                let idf = log(1 + (count - df + 0.5) / (df + 0.5))
-                let tf = Double(frequency)
-                score += idf * (tf * (k1 + 1)) / (tf + k1 * (1 - b + b * Double(words.count) / max(averageLength, 1)))
-            }
-            return (position, score)
-        }
-    }
-
     /// Mots en minuscules, sans accents ni mots vides.
     static func terms(_ text: String) -> [String] {
         let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "fr_FR"))
@@ -283,5 +254,48 @@ enum DocumentService {
     private static let questionWords: Set<String> = [
         "quel", "quelle", "quels", "quelles", "comment", "pourquoi", "quand", "combien", "est", "what", "which", "how", "why", "when",
         "le", "la", "un", "de", "et", "en", "au", "il", "je", "tu", "ce", "ou", "si", "ne", "me", "te", "se",
+        "on", "ma", "ta", "sa", "qu", "ca", "ai", "as", "mais", "donc", "sinon", "aussi", "encore", "faire", "fait", "faut",
+        "peux", "peut", "dois", "doit", "avoir", "etre", "do", "does", "to", "is", "it", "in", "of", "my", "can", "should",
     ]
+}
+
+/// Recherche par mots-clés dans un ensemble de textes (BM25).
+struct KeywordSearch {
+    private static let saturation = 1.4
+    private static let lengthWeight = 0.75
+
+    private let texts: [[String]]
+    /// Nombre de textes qui contiennent chaque mot.
+    private var frequency: [String: Int] = [:]
+    private let averageLength: Double
+
+    init(_ texts: [String]) {
+        self.texts = texts.map(DocumentService.terms)
+        averageLength = Double(self.texts.reduce(0) { $0 + $1.count }) / Double(max(texts.count, 1))
+        for words in self.texts {
+            for word in Set(words) { frequency[word, default: 0] += 1 }
+        }
+    }
+
+    /// Note de chaque texte, de 0 (aucun mot de la question) à presque 1 (tous, et souvent répétés) ; les mots
+    /// rares comptent davantage. Elle est rapportée à la question entière et non au meilleur texte : sinon un seul
+    /// mot banal en commun suffirait à placer en tête un texte hors sujet.
+    func scores(for query: String) -> [Double] {
+        let count = Double(texts.count)
+        let weights = Set(DocumentService.terms(query)).reduce(into: [String: Double]()) { weights, word in
+            let matching = Double(frequency[word] ?? 0)
+            weights[word] = log(1 + (count - matching + 0.5) / (matching + 0.5))
+        }
+        let best = weights.values.reduce(0, +) * (Self.saturation + 1)
+        guard best > 0 else { return texts.map { _ in 0 } }
+        return texts.map { words in
+            let length = 1 - Self.lengthWeight + Self.lengthWeight * Double(words.count) / max(averageLength, 1)
+            let occurrences = words.reduce(into: [String: Double]()) { counts, word in
+                if weights[word] != nil { counts[word, default: 0] += 1 }
+            }
+            return occurrences.reduce(0) { score, item in
+                score + (weights[item.key] ?? 0) * item.value * (Self.saturation + 1) / (item.value + Self.saturation * length)
+            } / best
+        }
+    }
 }

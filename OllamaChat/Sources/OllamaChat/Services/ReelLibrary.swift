@@ -143,48 +143,93 @@ struct ReelHit: Equatable {
 }
 
 enum ReelSearch {
-    static let maxNotes = 8
+    static let maxNotes = 12
     static let maxPassagesPerNote = 3
-    /// Longueur maximale des extraits donnés au modèle, en caractères.
-    static let characterBudget = 12_000
+    /// Au-delà de ce nombre, seules restent les notes presque aussi proches de la question que la meilleure :
+    /// une question précise en retient peu, une question large (« mes recettes ») davantage.
+    static let usualNotes = 3
+    static let shareOfBest = 0.6
+    /// Score à partir duquel une note parle clairement du sujet (mesuré avec bge-m3).
+    static let clearMatch = 0.4
+    /// Longueur maximale des extraits donnés au modèle, titres et propriétés compris, en caractères.
+    static let characterBudget = 11_000
 
-    /// Ce qu’on cherche : la question seule, puis avec les précédentes. « Donne-moi plus de détails » n’a de
-    /// sens qu’avec elles, alors qu’un changement de sujet ressort de la question seule.
-    static func queries(for questions: [String]) -> [String] {
+    /// Une façon de chercher la réponse. Chaque passage garde son meilleur score parmi elles.
+    struct Query: Equatable {
+        var text: String
+        /// Vecteur calculé par bge-m3, vide s’il n’a pas pu l’être : la recherche se fait alors par les mots.
+        var vector: [Float] = []
+        var weight = 1.0
+    }
+
+    /// La question telle quelle ; son sujet seul, si elle parle de la demande (« Résume ce que j’ai enregistré
+    /// sur l’Italie » : « Italie ») ; et la question à la suite des précédentes, car « Donne-moi plus de
+    /// détails » n’a de sens qu’avec elles. À égalité, la question du moment l’emporte.
+    static func queries(for questions: [String]) -> [Query] {
         guard let question = questions.last, !question.isEmpty else { return [] }
-        guard questions.count > 1 else { return [question] }
-        return [question, questions.suffix(3).map { String($0.prefix(500)) }.joined(separator: "\n")]
+        var queries = [Query(text: question)]
+        if let topic = topic(of: question) { queries.append(Query(text: topic)) }
+        if questions.count > 1 {
+            let recent = questions.suffix(3).map { String($0.prefix(500)) }
+            queries.append(Query(text: recent.joined(separator: "\n"), weight: 0.9))
+        }
+        return queries
+    }
+
+    /// Mots qui décrivent la demande, pas son sujet (sans accents).
+    private static let requestWords: Set<String> = [
+        "reel", "reels", "note", "notes", "video", "videos", "instagram", "insta", "post", "posts",
+        "enregistre", "enregistres", "enregistree", "enregistrees", "sauvegarde", "sauvegardes", "sauvegardee", "sauvegardees",
+        "garde", "gardes", "gardee", "gardees", "resume", "resumer", "liste", "lister", "donne", "donner", "montre", "montrer",
+        "trouve", "trouver", "retrouve", "retrouver", "cherche", "chercher", "parle", "parlent", "parler",
+        "dit", "dis", "disent", "dire", "explique", "expliquer", "rappelle", "rappeler", "veux", "voudrais", "aimerais",
+        "quoi", "tout", "tous", "toute", "toutes", "sujet", "propos", "detail", "details", "stp", "svp", "plait", "merci",
+        "idee", "idees", "conseil", "conseils", "astuce", "astuces",
+    ]
+
+    /// Sujet d’une question, ou `nil` si elle ne contient rien d’autre, ou pas de mot à écarter.
+    static func topic(of question: String) -> String? {
+        let words = question.split { !$0.isLetter && !$0.isNumber && !"_-@".contains($0) }.map(String.init)
+        var hasRequest = false
+        let subject = words.filter { word in
+            let terms = DocumentService.terms(word)
+            guard terms.contains(where: requestWords.contains) else { return !terms.isEmpty }
+            hasRequest = true
+            return false
+        }
+        return hasRequest && !subject.isEmpty ? subject.joined(separator: " ") : nil
     }
 
     /// Notes les plus utiles, par le sens (bge-m3) et par les mots (noms propres, nombres).
-    static func hits(for queries: [(text: String, vector: [Float])], in index: ReelIndex) -> [ReelHit] {
+    static func hits(for queries: [Query], in index: ReelIndex) -> [ReelHit] {
         let candidates = index.notes.flatMap { note in note.passages.map { (note: note, passage: $0) } }
         guard !candidates.isEmpty else { return [] }
-        let chunks = candidates.map { DocumentChunk(text: ReelFolder.searchableText($0.passage, of: $0.note), page: nil) }
+        let search = KeywordSearch(candidates.map { ReelFolder.searchableText($0.passage, of: $0.note) })
         var scores = [Double](repeating: 0, count: candidates.count)
-        for (rank, query) in queries.enumerated() {
-            let keywords = DocumentService.bm25Scores(query: query.text, chunks: chunks).map { $0.1 }
-            let bestKeyword = max(keywords.max() ?? 0, .leastNonzeroMagnitude)
+        for query in queries {
+            let keywords = search.scores(for: query.text)
             let vector = ReelVector.unit(query.vector)
-            // À égalité, la question seule l’emporte sur celle jointe aux précédentes.
-            let weight = rank == 0 ? 1 : 0.9
             for position in candidates.indices {
                 let meaning = Double(ReelVector.similarity(candidates[position].passage.vector, vector))
-                scores[position] = max(scores[position], weight * (0.7 * meaning + 0.3 * keywords[position] / bestKeyword))
+                let score = vector.isEmpty ? keywords[position] : 0.7 * meaning + 0.3 * keywords[position]
+                scores[position] = max(scores[position], query.weight * score)
             }
         }
 
         // Passages regroupés par réel : une page qui les liste et la note d’un réel portent le même lien.
         var groups: [(key: String, positions: [Int])] = []
         var length = 0
-        for position in candidates.indices.sorted(by: { scores[$0] > scores[$1] }) {
+        let ranking = candidates.indices.filter { scores[$0] > 0 }.sorted { scores[$0] > scores[$1] }
+        for position in ranking {
+            if groups.count >= usualNotes, scores[position] < shareOfBest * scores[ranking[0]] { break }
             let (note, passage) = candidates[position]
             let key = passage.link.map(InstagramLink.identity) ?? "\(note.path)#\(passage.title ?? "")"
             let known = groups.firstIndex { $0.key == key }
             if known == nil, groups.count == maxNotes { continue }
             if let known, groups[known].positions.count == maxPassagesPerNote { continue }
-            guard length + passage.text.count <= characterBudget || groups.isEmpty else { break }
-            length += passage.text.count
+            let added = known == nil ? ReelFolder.searchableText(passage, of: note).count : passage.text.count
+            guard length + added <= characterBudget || groups.isEmpty else { break }
+            length += added
             if let known { groups[known].positions.append(position) } else { groups.append((key, [position])) }
         }
         return groups.enumerated().map { rank, group in
@@ -201,10 +246,12 @@ enum ReelSearch {
         }
     }
 
-    /// Extraits tels qu’ils sont donnés au modèle.
-    static func format(_ hits: [ReelHit]) -> String {
+    /// Extraits tels qu’ils sont donnés au modèle. `total` : nombre de notes du dossier, pour qu’il sache
+    /// qu’il n’en voit qu’une partie.
+    static func format(_ hits: [ReelHit], total: Int) -> String {
         guard !hits.isEmpty else { return "Aucune note de réel ne correspond à cette question." }
-        return hits.reduce(into: "Extraits des notes de réels :\n") { text, hit in
+        let count = "\(hits.count) note\(hits.count > 1 ? "s" : "") sur \(max(total, hits.count))"
+        return hits.reduce(into: "Extraits des notes de réels les plus proches de la question (\(count)) :\n") { text, hit in
             let details = hit.details.isEmpty ? "" : " (\(hit.details.joined(separator: " ; ")))"
             text += "\n[\(hit.tag)] « \(hit.title) »\(details)\n\(hit.text)\n"
         }
@@ -427,7 +474,7 @@ final class ReelLibrary {
 
     // MARK: - Recherche
 
-    func search(_ queries: [(text: String, vector: [Float])]) async -> [ReelHit] {
+    func search(_ queries: [ReelSearch.Query]) async -> [ReelHit] {
         guard let index = await currentIndex() else { return [] }
         return await Task.detached(priority: .userInitiated) { ReelSearch.hits(for: queries, in: index) }.value
     }

@@ -210,7 +210,7 @@ extension ChatStore {
         for message in conversation.messages.reversed() {
             var content = message.role == .assistant ? ThinkingParser.split(message.content).answer : message.content
             // Les repères [R1]… d’une ancienne réponse ne désignent pas les notes de la nouvelle question.
-            if message.role == .assistant, message.citesReels { content = ReelCitations.clean(content, known: []) }
+            if message.role == .assistant, message.consultedReels { content = ReelCitations.clean(content, known: []) }
             // Une réponse vide (erreur, arrêt immédiat) n’apporte rien au modèle.
             if message.role == .assistant && content.isEmpty { continue }
             var images: [String]?

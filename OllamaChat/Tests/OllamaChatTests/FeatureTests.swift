@@ -118,14 +118,20 @@ final class DocumentTests: XCTestCase {
     }
 
     func testKeywordRankingFindsTheRightPassage() {
-        let chunks = [
-            DocumentChunk(text: "La recette des crêpes demande de la farine, des œufs et du lait.", page: 1),
-            DocumentChunk(text: "Le code secret du projet Hibiscus est 4721.", page: 2),
-            DocumentChunk(text: "Les réunions ont lieu le mardi matin dans la salle bleue.", page: 3),
-        ]
-        let scores = DocumentService.bm25Scores(query: "Quel est le code secret du projet Hibiscus ?", chunks: chunks)
-        let best = scores.max { $0.1 < $1.1 }
-        XCTAssertEqual(best?.0, 1)
+        let search = KeywordSearch([
+            "La recette des crêpes demande de la farine, des œufs et du lait.",
+            "Le code secret du projet Hibiscus est 4721.",
+            "Les réunions ont lieu le mardi matin dans la salle bleue.",
+        ])
+        let scores = search.scores(for: "Quel est le code secret du projet Hibiscus ?")
+        XCTAssertEqual(scores.max(), scores[1])
+        XCTAssertTrue(scores.allSatisfy { (0..<1).contains($0) })
+
+        // Un seul mot en commun, quand la question en compte cinq, ne vaut pas une vraie réponse.
+        let unrelated = search.scores(for: "Où acheter un vélo électrique le mardi à Nantes ?")
+        XCTAssertGreaterThan(unrelated[2], 0)
+        XCTAssertLessThan(unrelated[2], scores[1] / 3)
+        XCTAssertEqual(search.scores(for: "?"), [0, 0, 0])
     }
 
     func testCosine() {

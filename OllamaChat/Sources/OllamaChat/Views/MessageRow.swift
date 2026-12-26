@@ -233,7 +233,7 @@ private struct AssistantMessageView: View {
     }
 
     private var sourcesTitle: String {
-        guard message.citesReels else { return "Sources" }
+        guard message.consultedReels else { return "Sources" }
         return message.citedReels.isEmpty ? "Notes consultées" : "Notes citées"
     }
 
