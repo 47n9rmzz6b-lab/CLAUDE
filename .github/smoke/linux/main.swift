@@ -151,7 +151,7 @@ func run() async throws {
         messages.append(["role": "user", "content": text + "\n\nQuestion de l’utilisateur :\n" + question.texts.last!])
         let started = Date()
         let reply = try await call("/api/chat", [
-            "model": "qwen3.5:9b", "messages": messages, "stream": false, "think": false, "options": ["num_ctx": 8192],
+            "model": "qwen3.5:9b", "messages": messages, "stream": false, "think": false, "options": ["num_ctx": 8192, "temperature": ReelLibrary.temperature],
         ])
         let content = (reply["message"] as? [String: Any])?["content"] as? String ?? ""
         print("--- \(Int(Date().timeIntervalSince(started))) s | lus : \(reply["prompt_eval_count"] ?? 0) jetons, écrits : \(reply["eval_count"] ?? 0), fin : \(reply["done_reason"] ?? "?")")
