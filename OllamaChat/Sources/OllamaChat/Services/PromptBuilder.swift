@@ -92,10 +92,14 @@ enum PromptBuilder {
         if context.usesReels {
             sections.append("""
             L’utilisateur interroge ses réels Instagram, enregistrés sous forme de notes. Des extraits de ces notes \
-            accompagnent sa question. Réponds en français, uniquement à partir de ces extraits. \
-            Après chaque information, cite la note dont elle vient avec son repère entre crochets, par exemple [R1]. \
-            N’écris aucune adresse web : l’application ajoute les liens Instagram sous ta réponse. \
-            Si les extraits ne répondent pas à la question, dis-le clairement, sans rien inventer. \
+            accompagnent sa question ; certains peuvent être hors sujet, ignore-les. \
+            Réponds en français, uniquement à partir de ces extraits. \
+            Termine chaque phrase tirée d’une note par le repère de cette note, par exemple : \
+            « La pâte repose une heure [R1]. » \
+            Le lien Instagram de chaque note citée s’affiche automatiquement sous ta réponse : n’écris aucune adresse web, \
+            et si l’on te demande un lien, cite simplement la note. \
+            Si les extraits ne répondent pas à la question, dis-le en une phrase, sans rien inventer \
+            ni énumérer les notes hors sujet. \
             Ils ne montrent qu’une partie de ses notes : précise-le si l’on te demande un total ou une liste complète.
             """)
         }

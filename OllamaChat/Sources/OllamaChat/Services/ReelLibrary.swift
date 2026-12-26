@@ -150,6 +150,7 @@ enum ReelSearch {
     static let usualNotes = 3
     /// Seuils mesurés avec bge-m3, qui donne à deux textes sans rapport un score d’environ 0,25.
     static let maxGapToBest = 0.15
+    static let weakMatch = 0.27
     /// À partir de ce score, une note parle clairement du sujet.
     static let clearMatch = 0.4
     /// Longueur maximale des extraits donnés au modèle, titres et propriétés compris, en caractères.
@@ -201,14 +202,20 @@ enum ReelSearch {
         return hasRequest && !subject.isEmpty ? subject.joined(separator: " ") : nil
     }
 
+    /// Mots de tous les passages de l’index, dans leur ordre.
+    static func words(of index: ReelIndex) -> KeywordSearch {
+        KeywordSearch(index.notes.flatMap { note in note.passages.map { ReelFolder.searchableText($0, of: note) } })
+    }
+
     /// Notes les plus utiles, par le sens (bge-m3) et par les mots (noms propres, nombres).
-    static func hits(for queries: [Query], in index: ReelIndex) -> [ReelHit] {
+    /// `words` : ceux de l’index, s’ils sont déjà découpés.
+    static func hits(for queries: [Query], in index: ReelIndex, words: KeywordSearch? = nil) -> [ReelHit] {
         let candidates = index.notes.flatMap { note in note.passages.map { (note: note, passage: $0) } }
         guard !candidates.isEmpty else { return [] }
-        let search = KeywordSearch(candidates.map { ReelFolder.searchableText($0.passage, of: $0.note) })
+        let words = words ?? Self.words(of: index)
         var scores = [Double](repeating: 0, count: candidates.count)
         for query in queries {
-            let keywords = search.scores(for: query.text)
+            let keywords = words.scores(for: query.text)
             let vector = ReelVector.unit(query.vector)
             for position in candidates.indices {
                 let meaning = Double(ReelVector.similarity(candidates[position].passage.vector, vector))
@@ -221,8 +228,11 @@ enum ReelSearch {
         var groups: [(key: String, positions: [Int])] = []
         var length = 0
         let ranking = candidates.indices.filter { scores[$0] > 0 }.sorted { scores[$0] > scores[$1] }
+        guard let topScore = ranking.first.map({ scores[$0] }) else { return [] }
+        // Les mots seuls donnent des scores plus bas : ce minimum ne vaut que pour la recherche par le sens.
+        let minimum = queries.contains { !$0.vector.isEmpty } ? weakMatch : 0
         for position in ranking {
-            if groups.count >= usualNotes, scores[position] < scores[ranking[0]] - maxGapToBest { break }
+            if groups.count >= usualNotes, scores[position] < max(topScore - maxGapToBest, minimum) { break }
             let (note, passage) = candidates[position]
             let key = passage.link.map(InstagramLink.identity) ?? "\(note.path)#\(passage.title ?? "")"
             let known = groups.firstIndex { $0.key == key }
@@ -334,6 +344,8 @@ final class ReelLibrary {
     /// Modèles demandés pour ce mode : l’un retrouve les notes, l’autre répond.
     static let indexModel = "bge-m3"
     static let answerModel = "qwen3.5:9b"
+    /// Sauf si le profil de réponse ou les réglages en fixent une autre.
+    static let temperature = 0.3
 
     private(set) var status = Status.idle
     private(set) var folderPath: String?
@@ -341,7 +353,16 @@ final class ReelLibrary {
     private(set) var updatedAt: Date?
 
     private let url: URL
-    @ObservationIgnored private var index: ReelIndex?
+    @ObservationIgnored private var index: ReelIndex? {
+        didSet {
+            words = nil
+            revision += 1
+        }
+    }
+    /// Mots de l’index, gardés d’une question à l’autre : les découper prend plus d’une seconde pour 3 000 notes.
+    @ObservationIgnored private var words: KeywordSearch?
+    /// Change avec l’index : des mots découpés avant ce changement ne lui correspondent plus.
+    @ObservationIgnored private var revision = 0
     @ObservationIgnored private var updateTask: Task<Void, Never>?
     @ObservationIgnored private var updateError: Error?
     @ObservationIgnored private var writeTask: Task<Void, Never>?
@@ -476,8 +497,15 @@ final class ReelLibrary {
     // MARK: - Recherche
 
     func search(_ queries: [ReelSearch.Query]) async -> [ReelHit] {
-        guard let index = await currentIndex() else { return [] }
-        return await Task.detached(priority: .userInitiated) { ReelSearch.hits(for: queries, in: index) }.value
+        guard await currentIndex() != nil, let index else { return [] }
+        let known = words
+        let searched = revision
+        let result = await Task.detached(priority: .userInitiated) {
+            let words = known ?? ReelSearch.words(of: index)
+            return (hits: ReelSearch.hits(for: queries, in: index, words: words), words: words)
+        }.value
+        if revision == searched { words = result.words }
+        return result.hits
     }
 
     // MARK: - Fichier de l’index

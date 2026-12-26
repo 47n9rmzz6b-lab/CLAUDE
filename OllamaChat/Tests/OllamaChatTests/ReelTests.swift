@@ -176,10 +176,12 @@ final class ReelSearchTests: XCTestCase {
 
     /// Une question précise retient peu de notes, une question large davantage.
     func testOnlyNotesCloseToTheBestAreKept() {
-        let notes = (0..<10).map { note("\($0).md", "Note \($0)", "Texte.", link: nil, vector: $0 == 0 ? [1, 0] : [0.3, 1]) }
+        let notes = (0..<10).map { note("\($0).md", "Note \($0)", "Texte.", link: nil, vector: $0 == 0 ? [1, 0, 0] : [0.3, 1, 0]) }
         let index = ReelIndex(folder: "/x", model: "bge-m3", notes: notes)
-        XCTAssertEqual(ReelSearch.hits(for: [.init(text: "Précise", vector: [1, 0])], in: index).count, ReelSearch.usualNotes)
-        XCTAssertEqual(ReelSearch.hits(for: [.init(text: "Large", vector: [0.3, 1])], in: index).count, 9)
+        func count(_ vector: [Float]) -> Int { ReelSearch.hits(for: [.init(text: "?", vector: vector)], in: index).count }
+        XCTAssertEqual(count([1, 0, 0]), ReelSearch.usualNotes, "une note bien plus proche que les autres")
+        XCTAssertEqual(count([0.3, 1, 0]), 9, "neuf notes aussi proches les unes que les autres")
+        XCTAssertEqual(count([0.2, 0.2, 1]), ReelSearch.usualNotes, "hors sujet : elles se valent, mais aucune n’est proche")
     }
 
     /// Ollama n’a pas pu calculer le vecteur de la question : les mots servent seuls.
@@ -437,6 +439,7 @@ final class ReelLibraryTests: XCTestCase {
         let chat = try XCTUnwrap(StubOllama.calls(to: "/api/chat").first)
         XCTAssertEqual(chat.body["model"] as? String, "qwen3.5:9b")
         XCTAssertNil(chat.body["tools"], "pas de recherche web")
+        XCTAssertEqual((chat.body["options"] as? [String: Any])?["temperature"] as? Double, ReelLibrary.temperature)
         let prompt = (chat.body["messages"] as? [[String: Any]] ?? []).compactMap { $0["content"] as? String }.joined(separator: "\n")
         XCTAssertTrue(prompt.contains("Réponds en français"))
         XCTAssertTrue(prompt.contains("Farine de riz et trois œufs."))
@@ -488,7 +491,7 @@ final class ReelLibraryTests: XCTestCase {
         var conversation = Conversation(title: "Test", model: "qwen3:8b", webSearch: true, usesReels: true)
         XCTAssertFalse(store.usesWebSearch(conversation))
         var reply = ChatMessage(role: .assistant, content: "Farine de riz [R1].")
-        reply.sources = [Source(tag: "R1", title: "Crêpes")]
+        reply.steps = [ToolStep(kind: .reels, detail: "1 note de réels consultée", resultCount: 1)]
         conversation.messages = [reply]
         conversation.usesReels = false
         XCTAssertFalse(store.usesWebSearch(conversation), "cette conversation contient déjà des extraits")

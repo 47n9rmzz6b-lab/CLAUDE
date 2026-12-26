@@ -228,7 +228,8 @@ extension ChatStore {
         if defaults.bool(forKey: SettingsKey.useCustomTemperature) {
             options.temperature = defaults.double(forKey: SettingsKey.temperature)
         } else {
-            options.temperature = context.profile.temperature
+            // Pour restituer des notes, mieux vaut un modèle précis que créatif.
+            options.temperature = context.profile.temperature ?? (conversation.usesReels ? ReelLibrary.temperature : nil)
         }
         options.numCtx = contextLength(for: conversation)
 
