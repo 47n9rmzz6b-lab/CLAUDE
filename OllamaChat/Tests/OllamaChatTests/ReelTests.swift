@@ -118,6 +118,98 @@ final class ReelNoteTests: XCTestCase {
         XCTAssertEqual(note.sections.compactMap(\.link).map(InstagramLink.identity), ["AAA111", "BBB222"])
     }
 
+    /// En-tête écrit par un script : lettres et emojis codés, guillemets protégés, texte sur plusieurs lignes.
+    func testEncodedProperties() {
+        let caption = "Crêpes sans gluten 🥞 :\n- 200 g de farine de riz\n- 3 œufs, dit \"Lina\""
+        let headers = [
+            // PyYAML, qui coupe les longues lignes.
+            #"""
+            description: "Cr\xEApes sans gluten \U0001F95E\_:\n- 200 g de farine de riz\n- 3\
+              \ \u0153ufs, dit \"Lina\""
+            title: 'L''astuce : laisser reposer'
+            """#,
+            // JSON.
+            #"""
+            description: "Cr\u00eapes sans gluten \ud83e\udd5e :\n- 200 g de farine de riz\n- 3 \u0153ufs, dit \"Lina\""
+            title: "L'astuce : laisser reposer"
+            """#,
+            // Lignes en retrait.
+            """
+            description: |-
+              Crêpes sans gluten 🥞 :
+              - 200 g de farine de riz
+              - 3 œufs, dit "Lina"
+            title: L'astuce : laisser
+              reposer
+            """,
+        ]
+        for header in headers {
+            let note = ReelNoteParser.parse("---\n\(header)\nurl: https://www.instagram.com/reel/AAA111/\n---\n", fileName: "a.md")
+            XCTAssertEqual(note.title, "L'astuce : laisser reposer")
+            XCTAssertEqual(note.details, ["description : " + caption.replacingOccurrences(of: "\n", with: " ")])
+            XCTAssertEqual(note.sections.first?.link, "https://www.instagram.com/reel/AAA111/")
+        }
+    }
+
+    func testCaptionUsedAsTitleIsShortenedAndKept() {
+        let caption = "Crêpes sans gluten : la recette de ma grand-mère\nAvec de la farine de riz, trois œufs et une heure de repos avant la cuisson."
+        let header = caption.replacingOccurrences(of: "\n", with: "\\n")
+        let note = ReelNoteParser.parse("---\ntitle: \"\(header)\"\n---\n", fileName: "a.md")
+        XCTAssertEqual(note.title, "Crêpes sans gluten : la recette de ma grand-mère")
+        XCTAssertEqual(note.sections.first?.text, caption)
+
+        // Légende présente aussi dans le texte : le modèle ne la lit qu’une fois.
+        let clipped = ReelNoteParser.parse("---\ntitle: \"Lina on Instagram: \(header)\"\n---\n\(caption)\n", fileName: "a.md")
+        XCTAssertEqual(clipped.title, "Lina on Instagram: Crêpes sans gluten : la recette de ma…")
+        XCTAssertEqual(clipped.sections.first?.text, caption)
+    }
+
+    /// Champs du module Dataview : propriétés d’une note, mais chacun avec son réel si elle en regroupe plusieurs.
+    func testInlineFields() {
+        let note = ReelNoteParser.parse("""
+        **Auteur**:: [[@lina]]
+        lien:: https://www.instagram.com/reel/AAA111/?igsh=x
+        Flocons, miel et noix.
+        """, fileName: "Granola.md")
+        XCTAssertEqual(note.details, ["auteur : @lina"])
+        XCTAssertEqual(note.sections, [.init(text: "Flocons, miel et noix.", link: "https://www.instagram.com/reel/AAA111/")])
+
+        let group = ReelNoteParser.parse("""
+        ## Réel 1
+        lien:: https://www.instagram.com/reel/AAA111/
+        Un pot de yaourt sert de mesure.
+
+        ## Réel 2
+        lien:: https://www.instagram.com/reel/BBB222/
+        Trois planches et une équerre.
+        """, fileName: "Réels.md")
+        XCTAssertEqual(group.sections.compactMap(\.link).map(InstagramLink.identity), ["AAA111", "BBB222"])
+        XCTAssertEqual(group.sections.map(\.title), ["Un pot de yaourt sert de mesure.", "Trois planches et une équerre."])
+    }
+
+    func testTableOfReels() {
+        let note = ReelNoteParser.parse("""
+        | Réel | Lien |
+        |---|---|
+        | Riz au lait | https://www.instagram.com/reel/AAA111/ |
+        | Pliage de serviettes | [voir](https://www.instagram.com/reel/BBB222/) |
+        """, fileName: "Liste.md")
+        XCTAssertEqual(note.sections.map(\.text), ["Riz au lait", "Pliage de serviettes"])
+        XCTAssertEqual(note.sections.compactMap(\.link).map(InstagramLink.identity), ["AAA111", "BBB222"])
+    }
+
+    func testEmbeddedReel() {
+        let note = ReelNoteParser.parse("""
+        # Gâteau au yaourt
+        <iframe src="https://www.instagram.com/reel/A_b-1/embed/captioned/?cr=1" width="400"></iframe>
+        <a href="https://www.instagram.com/reel/A_b-1/">Voir cette publication sur Instagram</a>
+        L&#39;astuce : un pot sert de mesure, dit @chef\\_lina.<br>Four si T < 200.
+        """, fileName: "a.md")
+        XCTAssertEqual(note.sections, [.init(
+            text: "L’astuce : un pot sert de mesure, dit @chef_lina.\nFour si T < 200.", link: "https://www.instagram.com/reel/A_b-1/"
+        )])
+    }
+
     func testEachTextKeepsItsOwnLinkWithoutHeadings() {
         let after = ReelNoteParser.parse("""
         https://www.instagram.com/reel/AAA111/

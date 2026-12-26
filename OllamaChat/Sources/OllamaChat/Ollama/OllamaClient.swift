@@ -11,10 +11,10 @@ enum OllamaError: LocalizedError {
         case .invalidAddress(let address):
             return "L’adresse du serveur « \(address) » n’est pas valide."
         case .http(let status, let message):
-            if let message, !message.isEmpty { return message }
+            if let message, !message.isEmpty { return MacMemory.refusal(in: message) ?? message }
             return "Ollama a répondu avec le code HTTP \(status)."
         case .server(let message):
-            return message
+            return MacMemory.refusal(in: message) ?? message
         case .emptyResponse:
             return "Ollama a renvoyé une réponse vide."
         }

@@ -109,6 +109,24 @@ enum MacMemory {
     static func text(installed: Int64) -> String {
         ByteCountFormatter.string(fromByteCount: installed, countStyle: .memory)
     }
+
+    private static let amount = NSRegularExpression(constant: #"[0-9.]+ [KMGT]iB"#)
+
+    /// Explique en français le refus d’Ollama quand un modèle ne tient pas en mémoire. Selon le moteur :
+    /// « model requires 7.1 GiB but only 4.2 GiB are available » ou
+    /// « model requires more system memory (7.1 GiB) than is available (4.2 GiB) ».
+    static func refusal(in message: String) -> String? {
+        guard message.contains("model requires") else { return nil }
+        let amounts = message.matches(ofRegex: amount).compactMap { text -> Int64? in
+            let parts = text.split(separator: " ")
+            guard let value = Double(parts[0]), let power = "KMGT".firstIndex(of: parts[1].first!) else { return nil }
+            return Int64(value * pow(1024, Double("KMGT".distance(from: "KMGT".startIndex, to: power) + 1)))
+        }
+        guard amounts.count >= 2 else { return nil }
+        return "Ce modèle demande \(text(amounts[0])) de mémoire, et Ollama n’en a que \(text(amounts[1])) de disponibles. "
+            + "Libérez les modèles chargés et fermez des applications, puis réessayez. "
+            + "Si le message revient, ce modèle est trop gros pour ce Mac."
+    }
 }
 
 /// Choix de la taille de contexte. Un grand contexte coûte cher en mémoire (environ 1,2 Go de plus

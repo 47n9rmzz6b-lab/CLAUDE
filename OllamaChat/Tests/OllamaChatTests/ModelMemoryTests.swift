@@ -92,6 +92,19 @@ final class ModelMemoryTests: XCTestCase {
         XCTAssertEqual(info.memoryNeeded(weights: 0, contextLength: 8192), 460_800)
     }
 
+    func testMemoryRefusalIsExplainedInFrench() {
+        let refusals = [
+            "model requires 7.1 GiB but only 4.2 GiB are available (after 512.0 MiB overhead)",
+            "model requires more system memory (7.1 GiB) than is available (4.2 GiB)",
+        ]
+        for refusal in refusals {
+            let text = OllamaError.http(status: 500, message: refusal).errorDescription ?? ""
+            XCTAssertTrue(text.contains("Ce modèle demande \(MacMemory.text(7_623_566_950))"), text)
+            XCTAssertTrue(text.contains("n’en a que \(MacMemory.text(4_509_715_660))"), text)
+        }
+        XCTAssertEqual(OllamaError.server("model not found").errorDescription, "model not found")
+    }
+
     func testTooLargeForThisMac() {
         let gigabyte: Int64 = 1 << 30
         XCTAssertTrue(MacMemory.isTooLarge(6_407_959_552, installed: 8 * gigabyte), "qwen3:8b sur un Mac de 8 Go")
