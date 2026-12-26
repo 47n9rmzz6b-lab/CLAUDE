@@ -1,0 +1,33 @@
+# Temporaire : vrais bge-m3 et qwen3.5:9b sur des notes inventées.
+name: tmp reels quality
+
+on:
+  push:
+    branches: [claude/peaceful-ramanujan-ebg75y]
+    paths:
+      - ".github/smoke/reels_quality.py"
+      - ".github/workflows/tmp-reels-quality.yml"
+
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        partie: ["vecteurs", "reponses 0 3", "reponses 1 3", "reponses 2 3"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ollama
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh > /tmp/install.log 2>&1 || (tail -20 /tmp/install.log; exit 1)
+          sleep 3; curl -s http://localhost:11434/api/version || (nohup ollama serve > /tmp/ollama.log 2>&1 & sleep 5)
+          ollama --version; nproc; free -g | head -2; df -h / | tail -1
+      - name: Modèles
+        run: |
+          ollama pull bge-m3 > /dev/null 2>&1
+          if [ "${{ matrix.partie }}" != vecteurs ]; then ollama pull qwen3.5:9b > /dev/null 2>&1; fi
+          ollama list
+      - name: Essai
+        working-directory: .github/smoke
+        run: python3 -u reels_quality.py ${{ matrix.partie }}
